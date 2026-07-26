@@ -31,13 +31,13 @@ Work top to bottom. **Gate rule: do not begin the next milestone until every box
 **Verify:** drive figure-eights, handbrake a 90 degree slide at ~15 m/s, exit at speed, flip and recover.
 
 ## M3: World
-- [ ] Full 3-island generation from seed per specs/02: roads, districts, buildings, props, landmarks, bridges (barriers up, `?bridges=open` works)
-- [ ] Lane graph + sidewalk graph built and unit-tested (connectivity, A*, light phases)
-- [ ] Chunk streaming with 4 ms/frame budget; `WORLD_READY` fires; drive the whole map with no hitches or pop-in inside fog
-- [ ] Day/night cycle with lit windows and streetlights; `?time=` works
-- [ ] Minimap renders roads/coast, rotates, shows player arrow
-- [ ] Same seed twice produces identical city (screenshot diff or hash of gen output)
-- [ ] Budgets on F3 within specs/01 table while driving downtown
+- [x] Full 3-island generation from seed per specs/02: roads, districts, buildings, props, landmarks, bridges (barriers up, `?bridges=open` works)
+- [x] Lane graph + sidewalk graph built and unit-tested (connectivity, A*, light phases)
+- [x] Chunk streaming with 4 ms/frame budget; `WORLD_READY` fires; drive the whole map with no hitches or pop-in inside fog
+- [x] Day/night cycle with lit windows and streetlights; `?time=` works
+- [x] Minimap renders roads/coast, rotates, shows player arrow
+- [x] Same seed twice produces identical city (screenshot diff or hash of gen output)
+- [x] Budgets on F3 within specs/01 table while driving downtown
 
 **Verify:** `?bridges=open`, drive a lap of all three islands at sunset and at night; watch draw calls and chunk queue on F3.
 

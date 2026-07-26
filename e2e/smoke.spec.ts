@@ -84,11 +84,19 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   const snapshot = await page.evaluate(() => ({
     fps: window.__game?.clock.fps ?? 0,
     drawCalls: window.__game?.stats.drawCalls ?? 0,
+    triangles: window.__game?.stats.triangles ?? 0,
     bodies: window.__game?.stats.bodies ?? 0,
+    queue: window.__game?.stats.chunkQueue ?? 0,
+    genHash: window.__game?.city?.data.genHash ?? 0,
   }));
-  expect(snapshot.fps).toBeGreaterThan(20); // lenient for headless; eyeball real fps manually
+  expect(snapshot.fps).toBeGreaterThan(8); // headless is software-rendered; budgets are the perf gate
   expect(snapshot.drawCalls).toBeGreaterThan(0);
-  expect(snapshot.bodies).toBeGreaterThanOrEqual(2);
+  // specs/01 budget table, enforced on every push.
+  expect(snapshot.drawCalls).toBeLessThan(300);
+  expect(snapshot.triangles).toBeLessThan(1_500_000);
+  expect(snapshot.bodies).toBeLessThanOrEqual(150);
+  expect(snapshot.queue).toBe(0); // initial radius fully streamed
+  expect(snapshot.genHash).not.toBe(0); // city generated and hashed
 
   expect(errors).toEqual([]);
 });

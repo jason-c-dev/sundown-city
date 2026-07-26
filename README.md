@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/jason-c-dev/sundown-city/actions/workflows/ci.yml"><img src="https://github.com/jason-c-dev/sundown-city/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
-  <img src="https://img.shields.io/badge/status-spec%20phase-orange" alt="Status: spec phase" />
+  <img src="https://img.shields.io/badge/status-playable-brightgreen" alt="Status: playable" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript strict" />
   <img src="https://img.shields.io/badge/Three.js-WebGL-000000?logo=threedotjs&logoColor=white" alt="Three.js" />
   <img src="https://img.shields.io/badge/physics-Rapier-6a4c93" alt="Rapier physics" />
@@ -36,11 +36,11 @@ You play **Rae Solano**, back home to save your uncle Tito's taxi garage from th
 | | |
 |---|---|
 | ![M0 scaffold](docs/screenshots/m0-scaffold.png) | ![M1 on foot](docs/screenshots/m1-onfoot.png) |
-| ![M2 first car](docs/screenshots/m2-first-car.png) | |
+| ![M2 first car](docs/screenshots/m2-first-car.png) | ![M3 world](docs/screenshots/m3-world.png) |
+| ![M3 aerial](docs/screenshots/m3-aerial.png) | ![M3 night](docs/screenshots/m3-night.png) |
 
 <!-- Uncomment as milestones land:
-| ![M3 world](docs/screenshots/m3-world.png) | ![M4 living streets](docs/screenshots/m4-living-streets.png) |
-| ![M5 pursuit](docs/screenshots/m5-pursuit.png) | |
+| ![M4 living streets](docs/screenshots/m4-living-streets.png) | ![M5 pursuit](docs/screenshots/m5-pursuit.png) |
 -->
 
 ## Features (planned)
@@ -116,7 +116,7 @@ Checks: `pnpm typecheck`, `pnpm test`, `pnpm e2e:smoke`.
 | M0 | Scaffold, loop, debug overlay, smoke harness | ✅ |
 | M1 | On-foot player, camera, collisions | ✅ |
 | M2 | First drivable car, enter/exit, chase cam | ✅ |
-| M3 | Three-island world gen, streaming, minimap, day/night | ⬜ |
+| M3 | Three-island world gen, streaming, minimap, day/night | ✅ |
 | M4 | Traffic, pedestrians, lights, parked cars | ⬜ |
 | M5 | Heat, pursuits, busted/wasted, repaint shop | ⬜ |
 | M6 | Mission framework + six-mission campaign, save/load | ⬜ |

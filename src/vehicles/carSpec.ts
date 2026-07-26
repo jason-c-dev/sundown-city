@@ -163,7 +163,7 @@ export function wheelLayout(spec: CarSpec): { wheelX: number; axleZ: number; att
   return {
     wheelX: spec.body.width / 2 - spec.wheel.width / 2 - config.vehicle.rimInset,
     axleZ: spec.body.length / 2 - config.vehicle.axleInset,
-    attachY: -spec.body.height / 2,
+    attachY: -spec.body.height / 2 + config.vehicle.wheelAttachLift,
   };
 }
 

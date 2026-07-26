@@ -17,10 +17,15 @@ import { PlayerController } from './player/controller';
 import { DrivingSystem } from './player/driving';
 import { DebugOverlay, makeEmptyStats } from './ui/debugOverlay';
 import { showFatal } from './ui/fatal';
+import { Minimap } from './ui/minimap';
 import { Prompt } from './ui/prompt';
 import { poseWheels, type CarVisual } from './vehicles/carFactory';
 import { validateCarCatalog } from './vehicles/carSpec';
 import { IDLE_CONTROLS, type CarPhysics } from './vehicles/carPhysics';
+import { spawnCar } from './vehicles/spawn';
+import { bridgesForcedOpen, CityScene } from './world/cityScene';
+import { spawnPoint } from './world/gen/landmarks';
+import { DayNight, resolveStartHour } from './world/sky';
 import { buildTestSlab } from './world/testSlab';
 
 /**
@@ -42,10 +47,14 @@ export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly physics: RAPIER.World;
 
+  readonly city: CityScene | null = null;
+  readonly dayNight: DayNight | null = null;
+  private readonly minimap: Minimap | null = null;
+
   readonly player: PlayerController;
   readonly driving: DrivingSystem;
-  readonly cars: readonly CarPhysics[];
-  private readonly carVisuals: readonly CarVisual[];
+  readonly cars: CarPhysics[] = [];
+  private readonly carVisuals: CarVisual[] = [];
   private readonly playerRig: HumanoidRig;
   private readonly camRig: OrbitShoulderCamera;
   private readonly chaseCam: ChaseCamera;
@@ -107,26 +116,57 @@ export class Game {
     sun.shadow.camera.bottom = -frustum;
     sun.shadow.camera.far = config.render.shadowFar;
     this.scene.add(sun);
+    this.scene.add(sun.target);
 
     this.physics = new RAPIER.World({ x: 0, y: config.physics.gravityY, z: 0 });
     this.physics.timestep = this.clock.stepSeconds;
 
     const catalog = validateCarCatalog(carsJson as unknown);
-    const slab = config.scenes.testSlab
-      ? buildTestSlab(this.scene, this.physics, catalog, this.rng)
-      : { cars: [], carVisuals: [] };
-    this.cars = slab.cars;
-    this.carVisuals = slab.carVisuals;
+    const sedan = catalog['sedan'];
+    if (!sedan) throw new Error('content/cars.json: missing required "sedan" archetype');
 
-    const [sx, sy, sz] = config.scaffold.playerSpawn;
-    this.player = new PlayerController(this.physics, { x: sx, y: sy, z: sz });
+    let spawn: { x: number; y: number; z: number };
+    if (config.scenes.city) {
+      this.city = new CityScene(this.scene, this.physics, this.seed);
+      const sp = spawnPoint(this.city.data.landmarks);
+      spawn = { x: sp.x, y: config.world.plateY + 1.2, z: sp.z };
+      this.dayNight = new DayNight(
+        this.scene,
+        sun,
+        hemi,
+        this.bus,
+        resolveStartHour(window.location.search),
+      );
+      this.minimap = new Minimap(document.body, this.city.data.network);
+      if (bridgesForcedOpen(window.location.search)) {
+        this.city.openBridge('norte');
+        this.city.openBridge('puerto');
+      }
+      const carRng = this.rng.derive('starter-car');
+      const { car, visual } = spawnCar(
+        this.scene,
+        this.physics,
+        sedan,
+        { x: spawn.x + 1.2, y: config.world.plateY + 1.0, z: spawn.z - 5 },
+        0.35,
+        carRng.pick(sedan.palette),
+      );
+      this.cars.push(car);
+      this.carVisuals.push(visual);
+    } else {
+      const slab = buildTestSlab(this.scene, this.physics, catalog, this.rng);
+      this.cars.push(...slab.cars);
+      this.carVisuals.push(...slab.carVisuals);
+      const [sx, sy, sz] = config.scaffold.playerSpawn;
+      spawn = { x: sx, y: sy, z: sz };
+    }
+
+    this.player = new PlayerController(this.physics, spawn);
     this.playerRig = buildHumanoidRig(config.player.colors);
     this.scene.add(this.playerRig.root);
 
     this.camRig = new OrbitShoulderCamera(this.physics, this.player.body);
     this.chaseCam = new ChaseCamera(this.physics);
-    // Seed the camera buffers: the first rendered frame may precede the
-    // first fixed step and must not render from an uninitialized origin.
     this.feetOf(this.player.currPos, this._feet);
     this.camRig.update(this.input, this._feet);
 
@@ -140,7 +180,6 @@ export class Game {
     this.bus.on('PLAYER_ENTERED_CAR', () => this.chaseCam.reset());
     this.bus.on('PLAYER_EXITED_CAR', () => {
       this.camRig.reset();
-      // Continue looking the way the car pointed.
       this.camRig.yaw = this.player.currYaw + Math.PI;
     });
 
@@ -149,8 +188,6 @@ export class Game {
 
     canvas.addEventListener('click', () => {
       try {
-        // Chrome returns a promise despite the void typing; a rejection
-        // (esc'd lock, sandboxed frame) must not surface as a console error.
         const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
         p?.catch?.(() => {});
       } catch {
@@ -160,6 +197,14 @@ export class Game {
 
     window.addEventListener('resize', this.onResize);
     document.addEventListener('visibilitychange', this.onVisibility);
+
+    if (this.city) {
+      this.city.chunks.trackInitialLoad(spawn.x, spawn.z, () => {
+        this.readyFired = true;
+        window.__WORLD_READY = true;
+        this.bus.emit('WORLD_READY');
+      });
+    }
   }
 
   start(): void {
@@ -182,19 +227,17 @@ export class Game {
 
       this.clock.tick(deltaMs, this.fixedUpdate);
 
-      // UI edges live at frame rate so they work while paused (F3 must
-      // always work; the M7 pause menu reads Escape the same way).
       if (this.input.framePressed('debugOverlay')) this.overlay.toggle();
-      // While paused no fixed step consumes edges — drop them so a stray
-      // keypress during a pause does not replay as an action on resume.
       if (this.clock.paused || this.clock.timescale === 0) this.input.endStep();
+
+      // Chunk baking runs at render cadence inside its ms budget.
+      this.city?.chunks.process(config.chunks.frameBudgetMs);
 
       this.render(this.clock.alpha);
       this.input.endFrame();
 
       this.rafId = requestAnimationFrame(this.frame);
     } catch (err) {
-      // Last resort (specs/01 error policy): never a silently frozen page.
       console.error(err);
       this.stop();
       showFatal(
@@ -204,20 +247,13 @@ export class Game {
   };
 
   private readonly fixedUpdate = (dt: number): void => {
-    // Spec update order: input -> player -> vehicles -> ... -> physics ->
-    // cameras -> audio.
     if (!this.driving.isDriving) {
       this.player.update(dt, this.input, this.camRig.yaw);
     }
-    // Snapshot BEFORE driving.update: every car must be stepped exactly once
-    // per fixed step, including the enter frame (driving.update won't step a
-    // car it only just took ownership of) and the exit frame (it already
-    // stepped the car it just released).
     const steppedByDriving = this.driving.drivingCar;
     this.driving.update(dt, this.input, this.player, this.cars, this.prompt);
     if (this.driving.isDriving && this.input.pressed('cameraToggle')) this.chaseCam.toggle();
 
-    // Idle cars still simulate — see IDLE_CONTROLS.
     for (const car of this.cars) {
       if (car !== steppedByDriving) car.update(dt, IDLE_CONTROLS);
     }
@@ -227,12 +263,16 @@ export class Game {
     const car = this.driving.drivingCar;
     if (car) {
       this.chaseCam.update(car, dt);
-      // The orbit camera is parked while driving; discard mouse deltas so
-      // hundreds of pixels of accumulated look don't fire on exit.
       this.input.consumeMouseDelta(this._mouseScratch);
     } else {
       this.feetOf(this.player.currPos, this._feet);
       this.camRig.update(this.input, this._feet);
+    }
+
+    if (this.city && this.dayNight) {
+      this.city.chunks.update(this.player.currPos.x, this.player.currPos.z, car !== null);
+      this.dayNight.update(dt, this.player.currPos);
+      this.city.setNightGlow(this.dayNight.lightsOn);
     }
 
     this.engineVoice.update(
@@ -244,7 +284,6 @@ export class Game {
     );
     this.sfxBank.setHorn(car !== null && this.input.down('horn'), car?.spec.hornPitch ?? 1);
 
-    // Edge state is consumed at fixed-step granularity — see core/input.ts.
     this.input.endStep();
   };
 
@@ -277,6 +316,13 @@ export class Game {
     if (drivingNow) this.chaseCam.apply(this.camera, alpha);
     else this.camRig.apply(this.camera, alpha);
 
+    const drivenCar = this.driving.drivingCar;
+    this.minimap?.update(
+      this.player.currPos.x,
+      this.player.currPos.z,
+      drivenCar ? drivenCar.headingYaw : this.camRig.yaw + Math.PI,
+    );
+
     this.renderer.render(this.scene, this.camera);
 
     this.stats.fps = this.clock.fps;
@@ -284,18 +330,20 @@ export class Game {
     this.stats.drawCalls = this.renderer.info.render.calls;
     this.stats.triangles = this.renderer.info.render.triangles;
     this.stats.bodies = this.physics.bodies.len();
+    if (this.city) {
+      this.stats.chunk = this.city.chunks.currentChunk(this.player.currPos.x, this.player.currPos.z);
+      this.stats.chunkQueue = this.city.chunks.queueLength;
+    }
+    if (this.dayNight) this.stats.hour = this.dayNight.hour;
     this.overlay.update(this.stats, this.clock.frameMs);
 
-    if (!this.readyFired) {
-      // Pre-M3: ready after the first rendered frame. From M3 this waits for
-      // the initial chunk radius instead.
+    if (!this.readyFired && !this.city) {
       this.readyFired = true;
       window.__WORLD_READY = true;
       this.bus.emit('WORLD_READY');
     }
   }
 
-  /** Capsule center -> feet position, allocation-free. */
   private feetOf(center: THREE.Vector3, out: THREE.Vector3): void {
     out.copy(center);
     out.y -= PlayerController.centerToFeet;

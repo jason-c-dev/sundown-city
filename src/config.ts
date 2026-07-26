@@ -6,6 +6,71 @@ export const config = {
   world: {
     /** Default world seed; `?seed=N` overrides via core/rng.ts. */
     seedDefault: 1977,
+    /** Sea plane extents (m), centered on the origin. */
+    seaHalfW: 1200,
+    seaHalfD: 800,
+    /** Island plate height above water; shore bevel width. */
+    plateY: 1.5,
+    shoreWidth: 12,
+    seaFloorY: -3,
+    /** Islands: center, half extents, corner radius (specs/02). North = -Z. */
+    islands: {
+      centro: { cx: 0, cz: 180, halfW: 350, halfD: 250, corner: 60 },
+      norte: { cx: -50, cz: -470, halfW: 300, halfD: 250, corner: 80 },
+      puerto: { cx: -700, cz: 480, halfW: 250, halfD: 200, corner: 40 },
+    },
+  },
+
+  roads: {
+    /** Arterial grid spacing and widths (specs/02). */
+    arterialSpacing: 160,
+    arterialWidth: 14,
+    localSpacingMin: 40,
+    localSpacingMax: 56,
+    /**
+     * specs/02 says 8, but 8 m cannot hold two 1.85 m travel lanes plus two
+     * parked rows — see DECISIONS.md. 10 m fits both with clearance.
+     */
+    localWidth: 10,
+    /** Road lines keep this margin from the island edge. */
+    edgeMargin: 36,
+    curbHeight: 0.15,
+    sidewalkWidth: 3,
+    /** Lane offsets from the road centerline. */
+    laneOffsetLocal: 2,
+    laneOffsetArterial: [1.9, 5.4],
+    /** Speed limits m/s (specs/02). */
+    speedLocal: 12,
+    speedArterial: 18,
+    speedBridge: 22,
+    /** Traffic light timing (specs/02). */
+    lightGreenSeconds: 8,
+    lightAmberSeconds: 2,
+    /** Sidewalk graph offset inside the curb. */
+    sidewalkInset: 1.5,
+    /** Bridges: 4-lane, gentle arc. */
+    bridgeWidth: 14,
+    bridgeArcHeight: 6,
+  },
+
+  chunks: {
+    size: 80,
+    /** Load radius in chunks: driving / on foot; unload beyond. Driving
+     * radius (320 m) stays outside the fog near plane so pop-in hides. */
+    radiusDriving: 4,
+    radiusOnFoot: 2,
+    unloadRadius: 6,
+    /** Amortized generation budget per frame (ms). */
+    frameBudgetMs: 4,
+  },
+
+  dayNight: {
+    /** Full cycle length in real minutes; start at sunset (specs/02). */
+    cycleMinutes: 10,
+    startHour: 17.5,
+    /** Windows/streetlights on between these hours. */
+    lightsOnHour: 19,
+    lightsOffHour: 6,
   },
 
   time: {
@@ -38,7 +103,10 @@ export const config = {
     sunPosition: [-30, 40, 20],
     /** Half-extent of the sun shadow camera's orthographic box. */
     shadowFrustum: 40,
-    shadowFar: 120,
+    shadowFar: 500,
+    /** Fog band; near sits inside the streamed radius so pop-in hides. */
+    fogNear: 200,
+    fogFar: 520,
   },
 
   audio: {
@@ -61,8 +129,10 @@ export const config = {
   },
 
   scenes: {
-    /** M1 dev scene: flat slab, collision boxes, ramps. Replaced by the real city at M3. */
-    testSlab: true,
+    /** The real city (M3+). */
+    city: true,
+    /** Dev fallback: flat slab, collision boxes, ramps (M1/M2 era). */
+    testSlab: false,
   },
 
   scaffold: {
@@ -162,6 +232,8 @@ export const config = {
     /** Wheel layout: axle inset from the body ends, rim inset from the sides. */
     axleInset: 0.75,
     rimInset: 0.05,
+    /** Wheels attach this far above the chassis bottom — sane ride height. */
+    wheelAttachLift: 0.25,
   },
 
   chaseCam: {

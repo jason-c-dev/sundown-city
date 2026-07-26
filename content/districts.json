@@ -1,0 +1,108 @@
+{
+  "downtown": {
+    "floors": [
+      8,
+      24
+    ],
+    "footprint": 0.8,
+    "palette": [
+      "#5c6b7a",
+      "#7d8fa3",
+      "#3e4a57",
+      "#6a7887"
+    ],
+    "parkChance": 0.05,
+    "awnings": false,
+    "neon": false,
+    "yards": false,
+    "parkingChance": 0.08
+  },
+  "oldtown": {
+    "floors": [
+      2,
+      4
+    ],
+    "footprint": 0.9,
+    "palette": [
+      "#d9a066",
+      "#c86b4a",
+      "#e8c07a",
+      "#b8865c"
+    ],
+    "parkChance": 0.08,
+    "awnings": true,
+    "neon": false,
+    "yards": false,
+    "parkingChance": 0.05
+  },
+  "suburbs": {
+    "floors": [
+      1,
+      2
+    ],
+    "footprint": 0.5,
+    "palette": [
+      "#e5d3b3",
+      "#b9c4a3",
+      "#d8c0a8",
+      "#c9b494"
+    ],
+    "parkChance": 0.12,
+    "awnings": false,
+    "neon": false,
+    "yards": true,
+    "parkingChance": 0.03
+  },
+  "beach": {
+    "floors": [
+      2,
+      5
+    ],
+    "footprint": 0.7,
+    "palette": [
+      "#f2e2c9",
+      "#7fd6d0",
+      "#ff8c69",
+      "#e8b4c8"
+    ],
+    "parkChance": 0.1,
+    "awnings": true,
+    "neon": true,
+    "yards": false,
+    "parkingChance": 0.06
+  },
+  "industrial": {
+    "floors": [
+      1,
+      3
+    ],
+    "footprint": 0.95,
+    "palette": [
+      "#8a8f94",
+      "#6f767d",
+      "#7d8288"
+    ],
+    "parkChance": 0.02,
+    "awnings": false,
+    "neon": false,
+    "yards": false,
+    "parkingChance": 0.12
+  },
+  "port": {
+    "floors": [
+      1,
+      2
+    ],
+    "footprint": 0.9,
+    "palette": [
+      "#8a8f94",
+      "#9a6f5d",
+      "#6f767d"
+    ],
+    "parkChance": 0.0,
+    "awnings": false,
+    "neon": false,
+    "yards": false,
+    "parkingChance": 0.15
+  }
+}
