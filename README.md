@@ -62,7 +62,7 @@ cd sundown-city
 claude
 ```
 
-Then hand it the brief, with your goal workflow or directly:
+Then hand it the brief with Claude Code's built-in `/goal` command:
 
 ```text
 /goal Build the game defined in GOAL.md. Read CLAUDE.md and specs/01 first.
@@ -70,7 +70,7 @@ Work strictly milestone by milestone per specs/08-milestones.md and do not
 pass a gate until every box is checked and all checks are green.
 ```
 
-No `/goal` command? Pasting the contents of `GOAL.md` as the first prompt works the same. Expect a multi-session build, roughly one to two sessions per milestone.
+`/goal` matters here: it keeps evaluating progress against the goal every time the session tries to stop, which is what carries the build through the milestones unattended. Pasting `GOAL.md` as a plain first prompt hands over the same brief but not that loop — expect to re-prompt between milestones if you go that route. Either way this is a multi-session build, roughly one to two sessions per milestone.
 
 ### 2. Play it (once M0+ exists)
 
