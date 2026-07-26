@@ -52,12 +52,12 @@ Work top to bottom. **Gate rule: do not begin the next milestone until every box
 **Verify:** sit at a downtown arterial for 2 minutes: lights cycle, traffic queues and turns, peds cross legally, nothing jams permanently.
 
 ## M5: Heat
-- [ ] Crime scoring with witness rule; stars from thresholds; decay with cop line-of-sight rule
-- [ ] Responses at 1-3 stars per specs/04 (tail, arrest attempts, ram + pistols)
-- [ ] Vehicle pursuit AI: lane-graph A* + pure pursuit close range; sirens with doppler; light bars strobe
-- [ ] Busted (both variants) and Wasted flows with respawn points and 10% cash penalty
-- [ ] Sunset Sprays clears heat <= 2 for $200 and recolors the car
-- [ ] `?heat=N` dev param works
+- [x] Crime scoring with witness rule; stars from thresholds; decay with cop line-of-sight rule
+- [x] Responses at 1-3 stars per specs/04 (tail, arrest attempts, ram + pistols)
+- [x] Vehicle pursuit AI: lane-graph A* + pure pursuit close range; sirens with doppler; light bars strobe
+- [x] Busted (both variants) and Wasted flows with respawn points and 10% cash penalty
+- [x] Sunset Sprays clears heat <= 2 for $200 and recolors the car
+- [x] `?heat=N` dev param works
 
 **Verify:** punch a witness (1 star, evade by hiding), carjack + gunshot to 3 stars, survive a 90 s pursuit, then lose them via the spray shop.
 

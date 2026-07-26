@@ -110,15 +110,19 @@ export class OrbitShoulderCamera {
     this.initialized = false;
   }
 
+  /** Aim mode (specs/05): FOV narrows 62 -> 50. */
+  aiming = false;
+
   /** Apply the interpolated transform to the render camera. */
   apply(camera: THREE.PerspectiveCamera, alpha: number): void {
     this._lerpPos.lerpVectors(this.prevPos, this.currPos, alpha);
     this._lerpTarget.lerpVectors(this.prevTarget, this.currTarget, alpha);
     camera.position.copy(this._lerpPos);
     camera.lookAt(this._lerpTarget);
-    // The chase cam widens FOV with speed; restore the on-foot base here.
-    if (Math.abs(camera.fov - config.render.fovDeg) > 0.05) {
-      camera.fov = config.render.fovDeg;
+    // FOV: aim narrows to 50 (specs/05); otherwise the on-foot base.
+    const targetFov = this.aiming ? 50 : config.render.fovDeg;
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov += (targetFov - camera.fov) * 0.25;
       camera.updateProjectionMatrix();
     }
   }

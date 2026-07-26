@@ -23,6 +23,7 @@ interface Ped {
   skin: number;
   walkPhase: number;
   pose: PedPose;
+  hp: number;
 }
 
 const SPAWN_INTERVAL = 0.35;
@@ -58,6 +59,8 @@ const _c = new THREE.Color();
 
 export class PedSystem {
   readonly peds: Ped[] = [];
+  /** Heat hook: the player's car bumped a ped (specs/04 crime table). */
+  onPlayerBump: ((x: number, z: number) => void) | null = null;
   private readonly parts: THREE.InstancedMesh[] = [];
   private spawnTimer = 0;
   /** Sidewalk nodes inside the spawn ring (refreshed ~1 Hz). */
@@ -145,7 +148,23 @@ export class PedSystem {
       skin: this.rng.pick(config.peds.skinTones),
       walkPhase: 0,
       pose: { x: 0, z: 0, yaw: 0, moved: 0, state: 'wander', fade: 1 },
+      hp: config.playerCombat.pedHp,
     };
+  }
+
+  /**
+   * Weapons damage (specs/05): non-lethal framing — peds crumple at zero.
+   * Returns 'ko' when the hit downs them.
+   */
+  damagePed(ped: { hp: number; brain: PedBrain; pose: PedPose }, amount: number, fromX: number, fromZ: number): 'hit' | 'ko' {
+    if (ped.pose.state === 'hurt') return 'hit';
+    ped.hp -= amount;
+    if (ped.hp <= 0) {
+      ped.brain.hurt();
+      return 'ko';
+    }
+    ped.brain.flee(fromX, fromZ);
+    return 'hit';
   }
 
   private refreshNearby(px: number, pz: number): void {
@@ -245,6 +264,7 @@ export class PedSystem {
         const lateral = Math.abs(rx * -fz + rz * fx);
         if (along < playerCar.spec.body.length / 2 + 0.5 && lateral < playerCar.spec.body.width / 2 + 0.5) {
           ped.brain.hurt();
+          this.onPlayerBump?.(ped.brain.x, ped.brain.z);
         }
       }
 

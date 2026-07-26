@@ -20,7 +20,9 @@ import { showFatal } from './ui/fatal';
 import { Minimap } from './ui/minimap';
 import { Prompt } from './ui/prompt';
 import { PedSystem } from './npc/peds';
-import { poseWheels, type CarVisual } from './vehicles/carFactory';
+import { HeatDirector } from './systems/heatDirector';
+import { ScreenFx } from './ui/screenFx';
+import { disposeCarVisual, poseWheels, type CarVisual } from './vehicles/carFactory';
 import { validateCarCatalog } from './vehicles/carSpec';
 import { IDLE_CONTROLS, type CarPhysics } from './vehicles/carPhysics';
 import { ParkingSystem } from './vehicles/parking';
@@ -60,6 +62,8 @@ export class Game {
   readonly pedsSys: PedSystem | null = null;
   private readonly parkingSys: ParkingSystem | null = null;
   private readonly batches: CarBatches | null = null;
+  readonly heatDirector: HeatDirector | null = null;
+  private readonly screenFx: ScreenFx;
   /** Shared simulation clock (traffic light phases). */
   private simTime = 0;
 
@@ -83,6 +87,7 @@ export class Game {
   private readonly _qa = new THREE.Quaternion();
   private readonly _qb = new THREE.Quaternion();
   private readonly _mouseScratch = { x: 0, y: 0 };
+  private pointerLockGrab = false;
   private rafId = 0;
   private lastFrameTime = 0;
   private readyFired = false;
@@ -100,6 +105,7 @@ export class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.screenFx = new ScreenFx(document.body, canvas);
 
     this.scene.background = new THREE.Color(config.render.clearColor);
 
@@ -217,6 +223,31 @@ export class Game {
     this.driving = new DrivingSystem(this.physics, this.bus);
     this.prompt = new Prompt(document.body);
 
+    // M5: the crime loop (needs player/driving/camera systems above).
+    if (this.city && this.traffic && this.pedsSys && this.batches) {
+      this.heatDirector = new HeatDirector({
+        scene: this.scene,
+        world: this.physics,
+        bus: this.bus,
+        lanes: this.city.data.lanes,
+        catalog,
+        rng: this.rng.derive('heat'),
+        mixer: this.mixer,
+        landmarks: this.city.data.landmarks,
+        screenFx: this.screenFx,
+        prompt: this.prompt,
+        player: this.player,
+        driving: this.driving,
+        camRig: this.camRig,
+        camera: this.camera,
+        peds: this.pedsSys,
+        traffic: this.traffic,
+        batches: this.batches,
+        cars: this.cars,
+        carVisuals: this.carVisuals,
+      });
+    }
+
     this.engineVoice = new EngineVoice(this.mixer);
     this.sfxBank = new Sfx(this.mixer);
     this.mixer.attachAutoUnlock(window);
@@ -232,12 +263,20 @@ export class Game {
 
     canvas.addEventListener('click', () => {
       try {
+        if (document.pointerLockElement !== canvas) this.pointerLockGrab = true;
         const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
         p?.catch?.(() => {});
       } catch {
         // Pointer lock unavailable — mouse look still works unlocked.
       }
     });
+    if (this.heatDirector) {
+      this.heatDirector.consumeAttackSuppression = () => {
+        const grabbed = this.pointerLockGrab;
+        this.pointerLockGrab = false;
+        return grabbed;
+      };
+    }
 
     window.addEventListener('resize', this.onResize);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -312,15 +351,23 @@ export class Game {
     const [car] = this.cars.splice(farIdx, 1);
     const [visual] = this.carVisuals.splice(farIdx, 1);
     if (car) this.physics.removeRigidBody(car.body);
-    if (visual) this.scene.remove(visual.root);
+    if (visual) {
+      this.scene.remove(visual.root);
+      disposeCarVisual(visual);
+    }
   }
 
   private readonly fixedUpdate = (dt: number): void => {
     this.simTime += dt;
+    this.prompt.beginStep();
     this.pruneAbandonedCars(dt);
+
+    // Priority E-key interactions (spray shop, gun kiosk) claim first.
+    this.heatDirector?.handlePriorityInteractions(this.input);
+
     if (!this.driving.isDriving) {
       this.player.update(dt, this.input, this.camRig.yaw);
-      this.maybeStealParked();
+      if (!this.heatDirector?.tryCarjack(this.input)) this.maybeStealParked();
     }
     const steppedByDriving = this.driving.drivingCar;
     this.driving.update(dt, this.input, this.player, this.cars, this.prompt);
@@ -357,6 +404,9 @@ export class Game {
       this.driving.drivingCar,
     );
     this.city?.updateTrafficLamps(lightStateFor(0, this.simTime), lightStateFor(1, this.simTime));
+
+    // The crime loop: police are real cars and must step before physics.
+    this.heatDirector?.update(dt, this.input, !this.driving.isDriving);
 
     this.physics.step();
 
@@ -436,6 +486,8 @@ export class Game {
     }
     this.stats.traffic = this.traffic?.activeCount ?? 0;
     this.stats.peds = this.pedsSys?.activeCount ?? 0;
+    this.stats.police = this.heatDirector?.police.activeCount ?? 0;
+    this.stats.heat = this.heatDirector?.heat.stars ?? 0;
     if (this.dayNight) this.stats.hour = this.dayNight.hour;
     this.overlay.update(this.stats, this.clock.frameMs);
 
@@ -468,6 +520,8 @@ export class Game {
     const parked = this.parkingSys.nearestAvailable(px, pz, radius);
     if (!parked) return;
     this.parkingSys.promote(parked, this.physics, this.batches);
+    // Free unless a cop sees you (specs/03).
+    this.heatDirector?.reportParkedTheft(parked.slot.x, parked.slot.z);
     const { car, visual } = spawnCar(
       this.scene,
       this.physics,

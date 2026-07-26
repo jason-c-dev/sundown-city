@@ -168,6 +168,16 @@ export class Input {
   }
 
   /**
+   * Claim a press exclusively (spray shop vs exit-car both listen on E):
+   * returns true once and hides the edge from later readers this step.
+   */
+  consumePressed(action: Action): boolean {
+    if (!this.pressedSet.has(action)) return false;
+    this.pressedSet.delete(action);
+    return true;
+  }
+
+  /**
    * Went down since the last rendered frame. UI reads this (overlay, pause
    * menu): it works even when the simulation is paused and fixed steps are
    * not running.

@@ -158,6 +158,91 @@ export const config = {
     occupancy: 0.12,
   },
 
+  heat: {
+    /** Crime points (specs/04). */
+    points: {
+      bump_ped: 5,
+      ko_ped: 15,
+      carjack: 20,
+      gunshot: 10,
+      hit_cop: 30,
+      cop_down: 60,
+    },
+    /** Star thresholds (specs/04). */
+    starThresholds: [20, 60, 120, 250, 450],
+    /** Witness rule: any ped/cop within this range with line of sight. */
+    witnessRange: 30,
+    /** Decay: after this long without cop LOS (at copSightRange), points drain. */
+    decayDelaySeconds: 6,
+    decayPerSecond: 8,
+    copSightRange: 40,
+    maxStars: 3,
+  },
+
+  police: {
+    /** Response caps (specs/04). */
+    maxCars: 8,
+    maxFoot: 8,
+    /** Cars per star level (index = stars). */
+    carsPerStar: [0, 1, 2, 3],
+    footPerStar: [0, 1, 2, 2],
+    /** Pursuit: replan cadence and pure-pursuit switchover (specs/04). */
+    replanSeconds: 2,
+    purePursuitRange: 60,
+    predictSeconds: 1.5,
+    /** Spawn ring like traffic. */
+    spawnMin: 100,
+    spawnMax: 200,
+    despawnDistance: 320,
+    /** Foot cop movement/arrest (specs/04). */
+    footSpeed: 5.2,
+    footSpawnMin: 35,
+    footSpawnMax: 60,
+    footShootCooldown: 1.6,
+    footShootRange: 30,
+    footShootDamage: 9,
+    arrestRange: 1.5,
+    arrestSeconds: 2,
+    /** In-car busted: boxed near-stationary with a cop adjacent (3+ stars). */
+    carBustSeconds: 4,
+    carBustSpeed: 2.5,
+    carBustRange: 6,
+    /** Ram behavior at 3 stars: shorter close-range aim lead. */
+    ramLeadSeconds: 0.4,
+  },
+
+  playerCombat: {
+    hp: 100,
+    fallDamageMinSpeed: 6,
+    fallDamagePerMs: 6,
+    /** Fists (specs/05). */
+    fistDamage: 10,
+    fistRange: 1.2,
+    fistCooldown: 0.45,
+    /** Pistol (specs/05). */
+    pistolDamage: 12,
+    pistolSpreadDeg: 1.2,
+    pistolMag: 12,
+    pistolCooldown: 0.35,
+    pistolRange: 120,
+    reloadSeconds: 1.4,
+    aimAssistConeDeg: 6,
+    pedHp: 30,
+    copHp: 60,
+    /** Busted/wasted (specs/04): cash penalty fraction. */
+    penaltyFraction: 0.1,
+    startingMoney: 250,
+    startingAmmo: 36,
+  },
+
+  sprayShop: {
+    cost: 200,
+    curtainSeconds: 2,
+    /** Heat can only be cleared at or below this many stars. */
+    maxStars: 2,
+    triggerRadius: 9,
+  },
+
   audio: {
     /** Engine synth (specs/07): saw pair + noise through a lowpass. */
     baseFreqHz: 52,

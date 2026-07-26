@@ -84,6 +84,22 @@ export function buildCarVisual(spec: CarSpec, colorHex: string): CarVisual {
   return { root, bodyMaterial, wheelPivots };
 }
 
+/**
+ * Dispose a visual's GPU resources (churny spawners: cruisers, pruned cars).
+ * The shared wheel geometry cache and wheel material are left alone.
+ */
+export function disposeCarVisual(visual: CarVisual): void {
+  const sharedGeos = new Set(wheelGeoCache.values());
+  visual.root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      const geo = obj.geometry as THREE.BufferGeometry;
+      if (!sharedGeos.has(geo as THREE.CylinderGeometry)) geo.dispose();
+      const mat = obj.material as THREE.Material;
+      if (mat !== wheelMat) mat.dispose();
+    }
+  });
+}
+
 /** Pose wheel pivots from the physics wheel state (suspension, steer, spin). */
 export function poseWheels(visual: CarVisual, car: CarPhysics): void {
   const { attachY } = wheelLayout(car.spec);

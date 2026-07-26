@@ -331,5 +331,50 @@
       "#2e6f9e"
     ],
     "hornPitch": 0.6
+  },
+  "police": {
+    "mass": 1300,
+    "engineForceCurve": [
+      [
+        0,
+        8800
+      ],
+      [
+        18,
+        7600
+      ],
+      [
+        34,
+        0
+      ]
+    ],
+    "brakeForce": 38,
+    "reverseForce": 4200,
+    "maxSteerDeg": 33,
+    "steerAtTopSpeedDeg": 8,
+    "suspensionRestLength": 0.35,
+    "suspensionStiffness": 26,
+    "suspensionCompression": 2.4,
+    "suspensionRelaxation": 3.6,
+    "frictionSlip": 10.5,
+    "handbrakeRearFrictionMul": 0.25,
+    "topSpeed": 34,
+    "body": {
+      "length": 4.4,
+      "width": 1.85,
+      "height": 0.75,
+      "cabinLength": 2.1,
+      "cabinHeight": 0.5,
+      "groundClearance": 0.35
+    },
+    "wheel": {
+      "radius": 0.34,
+      "width": 0.24
+    },
+    "doorOffsetRight": 1.15,
+    "palette": [
+      "#f2f2f4"
+    ],
+    "hornPitch": 1.05
   }
 }

@@ -17,6 +17,11 @@ export interface SaveData {
   playerPos: [number, number, number];
   hour: number;
   collectibles: number[];
+  /** M5 state: vitals and armament persist across saves. */
+  hp: number;
+  armor: number;
+  pistolOwned: boolean;
+  ammo: number;
 }
 
 export function writeSave(data: SaveData): boolean {
@@ -75,5 +80,7 @@ function isSaveData(v: unknown): v is SaveData {
   for (const val of Object.values(flags)) {
     if (val !== 'done' && val !== 'failed') return false;
   }
+  if (typeof o['hp'] !== 'number' || typeof o['armor'] !== 'number') return false;
+  if (typeof o['pistolOwned'] !== 'boolean' || typeof o['ammo'] !== 'number') return false;
   return true;
 }

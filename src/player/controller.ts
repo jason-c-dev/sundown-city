@@ -27,6 +27,10 @@ export class PlayerController {
   walkPhase = 0;
   /** 0..1 anim intensity (0 standing, 1 sprinting). */
   moveIntensity = 0;
+  /** Aim mode slows movement (specs/05); the game sets this per step. */
+  aiming = false;
+  /** Landing speed of the last touchdown; consumer reads and clears. */
+  landingImpact = 0;
 
   private velY = 0;
   private readonly horizVel = new THREE.Vector3();
@@ -76,7 +80,7 @@ export class PlayerController {
     this._desired.set(ix * cos + iz * sin, 0, iz * cos - ix * sin);
     if (hasInput) this._desired.normalize();
 
-    const speed = input.down('sprint') ? p.sprintSpeed : p.walkSpeed;
+    const speed = this.aiming ? 3.0 : input.down('sprint') ? p.sprintSpeed : p.walkSpeed;
     // Jump BEFORE ground movement is applied: takeoff velocity is what you
     // actually had, not what this frame's keys command (a standing W+Space
     // must not launch at sprint speed).
@@ -125,7 +129,9 @@ export class PlayerController {
     this.currPos.z += corrected.z;
     this.body.setNextKinematicTranslation(this.currPos);
 
+    const wasGrounded = this.grounded;
     this.grounded = this.controller.computedGrounded();
+    if (this.grounded && !wasGrounded && this.velY < 0) this.landingImpact = -this.velY;
     if (this.grounded && this.velY < 0) this.velY = 0;
     // Head impact: requested ascent got mostly corrected away — stop pushing
     // up or the player hovers pinned under overhangs.

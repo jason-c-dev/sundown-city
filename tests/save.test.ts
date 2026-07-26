@@ -26,6 +26,10 @@ const validSave: SaveData = {
   playerPos: [10, 1.5, -20],
   hour: 21.25,
   collectibles: [3, 7],
+  hp: 80,
+  armor: 25,
+  pistolOwned: true,
+  ammo: 24,
 };
 
 describe('save', () => {

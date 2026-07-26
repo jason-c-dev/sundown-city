@@ -5,6 +5,7 @@
 export class Prompt {
   private readonly el: HTMLDivElement;
   private current = '';
+  private claimed = false;
 
   constructor(parent: HTMLElement) {
     this.el = document.createElement('div');
@@ -26,7 +27,17 @@ export class Prompt {
     parent.appendChild(this.el);
   }
 
+  /** Call at the top of each fixed step: releases the priority claim. */
+  beginStep(): void {
+    this.claimed = false;
+  }
+
   show(text: string): void {
+    // First show() in a step wins — later show()s AND hide()s can't stomp
+    // it (the spray shop outranks the car-exit prompt on the same key, and
+    // call order encodes priority).
+    if (this.claimed) return;
+    this.claimed = true;
     if (text === this.current) return;
     this.current = text;
     this.el.textContent = text;
@@ -34,6 +45,7 @@ export class Prompt {
   }
 
   hide(): void {
+    if (this.claimed) return;
     if (this.current === '') return;
     this.current = '';
     this.el.style.display = 'none';

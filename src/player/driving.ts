@@ -122,6 +122,22 @@ export class DrivingSystem {
     }
   }
 
+  /** Busted/wasted while driving: drop the car without an exit check. */
+  abandonCar(player: PlayerController): void {
+    if (!this.drivingCar) return;
+    const id = this.drivingCar.id;
+    this.drivingCar = null;
+    this.flipArm = 0;
+    this.flipHold = 0;
+    player.setGhost(false);
+    this.bus.emit('PLAYER_EXITED_CAR', { carId: id });
+  }
+
+  /** External systems (carjack) hand a car straight to the player. */
+  enterCar(player: PlayerController, car: CarPhysics): void {
+    this.enter(player, car);
+  }
+
   private enter(player: PlayerController, car: CarPhysics): void {
     this.drivingCar = car;
     this.flipArm = 0;

@@ -324,6 +324,37 @@ export class TrafficSystem {
     return true;
   }
 
+  /**
+   * Carjack (specs/03): hand the nearest ambient car to the game as a real
+   * vehicle spec; the ambient entry despawns and its driver flees.
+   */
+  takeCarNear(
+    x: number,
+    z: number,
+    radius: number,
+    batches: CarBatches,
+  ): { spec: CarSpec; color: string; x: number; z: number; yaw: number } | null {
+    let bestIdx = -1;
+    let bestD = Infinity;
+    for (let i = 0; i < this.cars.length; i++) {
+      const car = this.cars[i]!;
+      if (car.dynamicFor > 0) continue;
+      const t = car.body.translation();
+      const d = Math.hypot(t.x - x, t.z - z);
+      if (d < bestD && d <= radius + car.spec.body.width / 2 + 1) {
+        bestD = d;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx < 0) return null;
+    const car = this.cars[bestIdx]!;
+    const t = car.body.translation();
+    const result = { spec: car.spec, color: car.color, x: t.x, z: t.z, yaw: car.pose.yaw };
+    this.onDriverFlee?.(t.x + 1.5, t.z, x, z);
+    this.despawn(bestIdx, batches);
+    return result;
+  }
+
   private despawn(index: number, batches: CarBatches): void {
     const car = this.cars[index]!;
     car.follower.releaseReservations(this.sharedCtx);

@@ -38,11 +38,7 @@ You play **Rae Solano**, back home to save your uncle Tito's taxi garage from th
 | ![M0 scaffold](docs/screenshots/m0-scaffold.png) | ![M1 on foot](docs/screenshots/m1-onfoot.png) |
 | ![M2 first car](docs/screenshots/m2-first-car.png) | ![M3 world](docs/screenshots/m3-world.png) |
 | ![M3 aerial](docs/screenshots/m3-aerial.png) | ![M3 night](docs/screenshots/m3-night.png) |
-| ![M4 living streets](docs/screenshots/m4-living-streets.png) | |
-
-<!-- Uncomment as milestones land:
-| ![M5 pursuit](docs/screenshots/m5-pursuit.png) |
--->
+| ![M4 living streets](docs/screenshots/m4-living-streets.png) | ![M5 pursuit](docs/screenshots/m5-pursuit.png) |
 
 ## Features (planned)
 
@@ -119,7 +115,7 @@ Checks: `pnpm typecheck`, `pnpm test`, `pnpm e2e:smoke`.
 | M2 | First drivable car, enter/exit, chase cam | ✅ |
 | M3 | Three-island world gen, streaming, minimap, day/night | ✅ |
 | M4 | Traffic, pedestrians, lights, parked cars | ✅ |
-| M5 | Heat, pursuits, busted/wasted, repaint shop | ⬜ |
+| M5 | Heat, pursuits, busted/wasted, repaint shop | ✅ |
 | M6 | Mission framework + six-mission campaign, save/load | ⬜ |
 | M7 | Audio, radio, menus, polish, perf pass | ⬜ |
 | M8 | Stretch: SMG, races, taxi job, collectibles, SWAT, weather | ⬜ |
