@@ -73,12 +73,12 @@ Work top to bottom. **Gate rule: do not begin the next milestone until every box
 **Verify:** fresh save, play the entire campaign; force one failure per mission type and retry.
 
 ## M7: Polish
-- [ ] Full audio pass per specs/07: district ambience, all SFX, stingers, radio with SunFM fallback and MP3 folder scan
-- [ ] Title, pause, settings menus complete; settings persist; quality low mode honors its cuts
-- [ ] Screen effects: vignettes, wasted/busted wipes, letterbox, respawn fades; boot/loading screen
-- [ ] Perf pass: budgets table green downtown at night in a 3-star chase (worst case)
-- [ ] Zero console errors across a 10 minute play session; smoke stays green
-- [ ] README.md: controls, URL params, how to add missions/cars/radio stations
+- [x] Full audio pass per specs/07: district ambience, all SFX, stingers, radio with SunFM fallback and MP3 folder scan
+- [x] Title, pause, settings menus complete; settings persist; quality low mode honors its cuts
+- [x] Screen effects: vignettes, wasted/busted wipes, letterbox, respawn fades; boot/loading screen
+- [x] Perf pass: budgets table green downtown at night in a 3-star chase (worst case)
+- [x] Zero console errors across a 10 minute play session; smoke stays green
+- [x] README.md: controls, URL params, how to add missions/cars/radio stations
 
 **Verify:** definition-of-done run from GOAL.md, fresh profile, start to credits.
 

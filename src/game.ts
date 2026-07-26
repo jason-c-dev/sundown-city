@@ -1,9 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import carsJson from '../content/cars.json';
-import { EngineVoice } from './audio/engine';
-import { Mixer } from './audio/mixer';
-import { Sfx } from './audio/sfx';
+import { GameAudio } from './audio/gameAudio';
 import { config } from './config';
 import { EventBus } from './core/events';
 import { Input } from './core/input';
@@ -22,8 +20,12 @@ import { Prompt } from './ui/prompt';
 import { PedSystem } from './npc/peds';
 import { HeatDirector } from './systems/heatDirector';
 import { CampaignDirector } from './systems/campaign';
+import { applyQuality, makeQuality, resolveQualityParam, type QualityState } from './systems/quality';
 import { Hud } from './ui/hud';
+import { Menus, type Settings } from './ui/menus';
 import { ScreenFx } from './ui/screenFx';
+import { hasSave } from './core/save';
+import { districtAt, getIslands, islandAt, type DistrictId } from './world/gen/islands';
 import { disposeCarVisual, poseWheels, type CarVisual } from './vehicles/carFactory';
 import { validateCarCatalog } from './vehicles/carSpec';
 import { IDLE_CONTROLS, type CarPhysics } from './vehicles/carPhysics';
@@ -80,9 +82,9 @@ export class Game {
   private readonly chaseCam: ChaseCamera;
   private readonly prompt: Prompt;
 
-  private readonly mixer = new Mixer();
-  private readonly engineVoice: EngineVoice;
-  private readonly sfxBank: Sfx;
+  readonly audio: GameAudio = new GameAudio(this.bus, this.rngFor('audio'));
+  readonly menus: Menus;
+  private quality: QualityState = makeQuality('high');
 
   readonly stats = makeEmptyStats();
   private readonly overlay: DebugOverlay;
@@ -95,6 +97,11 @@ export class Game {
   private rafId = 0;
   private lastFrameTime = 0;
   private readyFired = false;
+
+  /** Field initializers run before the constructor body — seed on demand. */
+  private rngFor(label: string): Rng {
+    return new Rng(resolveSeed(window.location.search, config.world.seedDefault)).derive(label);
+  }
 
   constructor(canvas: HTMLCanvasElement) {
     this.seed = resolveSeed(window.location.search, config.world.seedDefault);
@@ -221,7 +228,7 @@ export class Game {
         this.batches,
         35,
       );
-      this.traffic.onHonk = (pitch) => this.sfxBank.playHornBurst(pitch);
+      this.traffic.onHonk = (pitch) => this.audio.sfx.playHornBurst(pitch);
       this.traffic.onDriverFlee = (x, z, tx, tz) => this.pedsSys?.spawnFleeing(x, z, tx, tz);
     } else {
       const slab = buildTestSlab(this.scene, this.physics, catalog, this.rng);
@@ -252,7 +259,7 @@ export class Game {
         lanes: this.city.data.lanes,
         catalog,
         rng: this.rng.derive('heat'),
-        mixer: this.mixer,
+        mixer: this.audio.mixer,
         landmarks: this.city.data.landmarks,
         screenFx: this.screenFx,
         prompt: this.prompt,
@@ -266,6 +273,8 @@ export class Game {
         cars: this.cars,
         carVisuals: this.carVisuals,
       });
+
+      this.heatDirector.onPlayerDamaged = () => this.screenFx.pulseDamage();
 
       // M6: the campaign.
       this.campaign = new CampaignDirector({
@@ -295,14 +304,92 @@ export class Game {
       }
     }
 
-    this.engineVoice = new EngineVoice(this.mixer);
-    this.sfxBank = new Sfx(this.mixer);
-    this.mixer.attachAutoUnlock(window);
+    this.audio.attach(window);
+    this.audio.onRadioToast = (name) => this.hud.showToast(`Radio: ${name}`, 2.4);
 
     this.bus.on('PLAYER_ENTERED_CAR', () => this.chaseCam.reset());
     this.bus.on('PLAYER_EXITED_CAR', () => {
       this.camRig.reset();
       this.camRig.yaw = this.player.currYaw + Math.PI;
+    });
+
+    // Menus own pause, settings, and save/load entry points (specs/07).
+    this.menus = new Menus(
+      document.body,
+      {
+        newGame: () => {
+          // A session already played cannot be un-played in place: restart
+          // clean rather than resuming the old world under a new label.
+          if (this.sessionStarted) {
+            window.location.reload();
+            return;
+          }
+          this.sessionStarted = true;
+          this.enterWorld();
+        },
+        continueGame: () => {
+          const ok = this.campaign?.load() ?? false;
+          if (ok) {
+            this.sessionStarted = true;
+            this.enterWorld();
+          } else {
+            this.hud.showToast('That save is from a different city', 3.5);
+          }
+          return ok;
+        },
+        save: () => {
+          if (this.campaign?.manager.active) {
+            this.hud.showToast('Finish or abandon the mission before saving', 3.5);
+            return false;
+          }
+          const ok = this.campaign?.save() ?? false;
+          this.hud.showToast(ok ? 'Game saved' : 'Save failed', 2.5);
+          return ok;
+        },
+        load: () => {
+          const ok = this.campaign?.load() ?? false;
+          if (ok) this.enterWorld();
+          else this.hud.showToast('That save is from a different city', 3.5);
+          return ok;
+        },
+        resume: () => this.enterWorld(),
+        quitToTitle: () => {
+          this.menus.show('title');
+          this.clock.timescale = 0;
+          this.audio.setMuted(true);
+        },
+        onSettingsChanged: (s) => this.applySettings(s),
+      },
+      () => hasSave(),
+    );
+    // The title screen holds the world frozen until New Game / Continue.
+    this.clock.timescale = 0;
+
+    const qualityParam = resolveQualityParam(window.location.search);
+    if (qualityParam) this.menus.settings.quality = qualityParam;
+    this.applySettings(this.menus.settings);
+
+    // Menu navigation runs on raw keys so it works while paused.
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && this.menus.screen === 'none') {
+        e.preventDefault();
+        this.togglePause();
+        return;
+      }
+      if (this.menus.isOpen) {
+        if (e.code === 'Escape' && this.menus.screen === 'pause') {
+          e.preventDefault();
+          this.togglePause();
+          return;
+        }
+        if (this.menus.handleKey(e.code)) e.preventDefault();
+        return;
+      }
+      // Backspace abandons a stuck mission (specs/06 fail route).
+      if (e.code === 'Backspace' && this.campaign?.manager.active) {
+        e.preventDefault();
+        this.campaign.abandon();
+      }
     });
 
     this.overlay = new DebugOverlay(document.body);
@@ -332,6 +419,7 @@ export class Game {
       this.city.chunks.trackInitialLoad(spawn.x, spawn.z, () => {
         this.readyFired = true;
         window.__WORLD_READY = true;
+        this.screenFx.hideBoot();
         this.bus.emit('WORLD_READY');
       });
     }
@@ -344,7 +432,7 @@ export class Game {
 
   stop(): void {
     cancelAnimationFrame(this.rafId);
-    this.mixer.suspend();
+    this.audio.mixer.suspend();
     this.input.detach(window);
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onVisibility);
@@ -362,6 +450,11 @@ export class Game {
 
       // Chunk baking runs at render cadence inside its ms budget.
       this.city?.chunks.process(config.chunks.frameBudgetMs);
+      if (!this.readyFired && this.city) {
+        const queued = this.city.chunks.queueLength;
+        const loaded = this.city.chunks.loadedCount;
+        this.screenFx.setBootProgress(loaded / Math.max(1, loaded + queued));
+      }
 
       this.render(this.clock.alpha);
       this.input.endFrame();
@@ -475,14 +568,24 @@ export class Game {
       this.city.setNightGlow(this.dayNight.lightsOn);
     }
 
-    this.engineVoice.update(
+    this.audio.update(
       dt,
-      car?.speed ?? 0,
-      car?.spec.topSpeed ?? 30,
+      car,
       car !== null && this.input.down('moveForward'),
-      car !== null,
+      this.districtAtPlayer(),
+      this.dayNight?.hour ?? 12,
+      this.menus.settings.music,
     );
-    this.sfxBank.setHorn(car !== null && this.input.down('horn'), car?.spec.hornPitch ?? 1);
+    this.audio.sfx.setHorn(car !== null && this.input.down('horn'), car?.spec.hornPitch ?? 1);
+    if (car !== null && this.input.pressed('radioCycle')) this.audio.radio.cycle();
+    if (car === null) this.audio.footsteps(dt, this.player.moveIntensity);
+    if (this.pedsSys) {
+      let near = 0;
+      for (const ped of this.pedsSys.peds) {
+        if (Math.hypot(ped.brain.x - this.player.currPos.x, ped.brain.z - this.player.currPos.z) < 14) near++;
+      }
+      this.audio.chatter(dt, near, 0);
+    }
 
     this.input.endStep();
   };
@@ -552,6 +655,13 @@ export class Game {
       );
     }
     this.hud.update(this.clock.frameMs / 1000);
+    // Damage / low-HP vignette (specs/07).
+    if (this.heatDirector) {
+      this.screenFx.updateVignette(
+        this.clock.frameMs / 1000,
+        this.heatDirector.health.hp / config.playerCombat.hp,
+      );
+    }
     if (this.dayNight) this.stats.hour = this.dayNight.hour;
     this.overlay.update(this.stats, this.clock.frameMs);
 
@@ -565,6 +675,59 @@ export class Game {
   private feetOf(center: THREE.Vector3, out: THREE.Vector3): void {
     out.copy(center);
     out.y -= PlayerController.centerToFeet;
+  }
+
+  /** District under the player, for ambience selection. */
+  private districtAtPlayer(): DistrictId {
+    const island = islandAt(getIslands(), this.player.currPos.x, this.player.currPos.z);
+    return island ? districtAt(island, this.player.currPos.x, this.player.currPos.z) : 'downtown';
+  }
+
+  /** Apply a settings change to audio, quality, input, and aim assist. */
+  private applySettings(settings: Settings): void {
+    this.audio.applySettings({ music: settings.music, sfx: settings.sfx });
+    if (settings.quality !== this.quality.mode) {
+      this.quality = makeQuality(settings.quality);
+      applyQuality(this.renderer, this.scene, this.quality);
+      if (this.traffic) {
+        this.traffic.cap = this.quality.trafficCap;
+        this.traffic.cullToCap(this.batches);
+      }
+      if (this.pedsSys) {
+        this.pedsSys.cap = this.quality.pedCap;
+        this.pedsSys.cullToCap();
+      }
+      if (this.city) this.city.chunks.drivingRadius = this.quality.chunkRadiusDriving;
+    }
+    this.camRig.sensitivityScale = settings.sensitivity;
+    this.camRig.invertY = settings.invertY;
+    if (this.heatDirector) this.heatDirector.weapons.aimAssistEnabled = settings.aimAssist;
+  }
+
+  private sessionStarted = false;
+
+  /** Leave any menu and run the world. */
+  private enterWorld(): void {
+    this.sessionStarted = true;
+    this.menus.show('none');
+    this.clock.timescale = 1;
+    this.audio.mixer.unlock();
+    this.audio.setMuted(false);
+    // Menu navigation piles up mouse movement; drop it so the camera does
+    // not whip on resume.
+    this.input.consumeMouseDelta(this._mouseScratch);
+  }
+
+  /** Esc: pause (timescale 0) with the menu up; the world still renders. */
+  private togglePause(): void {
+    if (this.menus.screen === 'none') {
+      this.menus.show('pause');
+      this.clock.timescale = 0;
+      this.audio.setMuted(true);
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else {
+      this.enterWorld();
+    }
   }
 
   /**
@@ -611,10 +774,13 @@ export class Game {
   private readonly onVisibility = (): void => {
     this.clock.paused = document.hidden;
     if (document.hidden) {
-      this.mixer.suspend();
+      this.audio.setMuted(true);
+      this.audio.mixer.suspend();
     } else {
       this.lastFrameTime = performance.now();
-      this.mixer.unlock();
+      this.audio.mixer.unlock();
+      // Only un-mute if no menu is holding the world.
+      if (this.menus.screen === 'none') this.audio.setMuted(false);
     }
   };
 }

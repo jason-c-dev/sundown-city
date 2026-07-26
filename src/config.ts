@@ -237,6 +237,10 @@ export const config = {
     copHp: 60,
     /** Busted/wasted (specs/04): cash penalty fraction. */
     penaltyFraction: 0.1,
+    /** Below this height counts as being in the sea. */
+    drownY: 0.2,
+    /** Seconds under water before the wasted flow rescues the player. */
+    drownSeconds: 2.5,
     startingMoney: 250,
     startingAmmo: 36,
   },
@@ -261,11 +265,28 @@ export const config = {
     hornBaseHz: 392,
     hornChordRatios: [1, 1.26],
     hornVolume: 0.25,
+    /** SunFM sequencer tempo (specs/07). */
+    radioBpm: 96,
+    /** Positional SFX audible radius (m). */
+    sfxRange: 90,
+    /** Tire skid gate: lateral slip (m/s) that starts the squeal. */
+    skidSlipThreshold: 3.5,
   },
 
   debug: {
     /** F3 overlay DOM refresh rate (Hz); stats sample every frame regardless. */
     overlayUpdateHz: 4,
+  },
+
+  /** Quality modes (specs/01): `low` halves densities and drops shadows. */
+  quality: {
+    low: {
+      trafficCap: 15,
+      pedCap: 20,
+      chunkRadiusDriving: 2,
+      shadows: false,
+      pixelRatio: 1,
+    },
   },
 
   scenes: {

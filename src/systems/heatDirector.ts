@@ -71,6 +71,8 @@ export class HeatDirector {
   private pendingRespawn: { label: string; at: { x: number; z: number } } | null = null;
   /** The click that grabs pointer lock must not also punch. */
   consumeAttackSuppression: (() => boolean) | null = null;
+  /** Fired when the player takes damage (screen vignette pulse). */
+  onPlayerDamaged: (() => void) | null = null;
   private readonly policeCtx = {
     stars: 0,
     playerX: 0,
@@ -95,7 +97,10 @@ export class HeatDirector {
     this.sprayShop = deps.landmarks.find((l) => l.kind === 'spray_shop') ?? null;
     this.gunKiosk = deps.landmarks.find((l) => l.kind === 'gun_kiosk') ?? null;
 
-    this.police.onDamagePlayer = (amount) => this.health.damage(amount);
+    this.police.onDamagePlayer = (amount) => {
+      this.health.damage(amount);
+      this.onPlayerDamaged?.();
+    };
     this.weapons.canHit = (from, target) =>
       this.losClear(from.x, from.z, target.x, target.z);
     deps.peds.onPlayerBump = (x, z) => {
@@ -249,11 +254,25 @@ export class HeatDirector {
     return false;
   }
 
+  private drownTimer = 0;
+
   update(dt: number, input: Input, onFoot: boolean): void {
     const d = this.deps;
     const p = d.player.currPos;
     this.copHitCooldown -= dt;
     this.weapons.update(dt);
+
+    // Into the sea (on foot or in a sinking car): the sea floor is not a
+    // place to be stranded — drown out to the nearest hospital.
+    if (p.y < config.playerCombat.drownY) {
+      this.drownTimer += dt;
+      if (this.drownTimer >= config.playerCombat.drownSeconds && !d.screenFx.active) {
+        this.drownTimer = 0;
+        this.health.damage(config.playerCombat.hp * 2);
+      }
+    } else {
+      this.drownTimer = 0;
+    }
 
     // Run a queued busted/wasted flow once the screen frees up.
     if (this.pendingRespawn && !d.screenFx.active) {
@@ -374,6 +393,11 @@ export class HeatDirector {
   }
 
   private wastedFlow(): void {
+    this.respawnFlow('WASTED', this.nearestHospital());
+  }
+
+  /** Nearest hospital, or the plaza if the landmark set is odd. */
+  private nearestHospital(): { x: number; z: number } {
     const p = this.deps.player.currPos;
     const hospitals = hospitalPoints(this.deps.landmarks);
     let best = hospitals[0] ?? respawnPoint(this.deps.landmarks);
@@ -385,7 +409,7 @@ export class HeatDirector {
         best = h;
       }
     }
-    this.respawnFlow('WASTED', best);
+    return best;
   }
 
   private respawnFlow(label: string, at: { x: number; z: number }): void {

@@ -61,6 +61,8 @@ export class PedSystem {
   readonly peds: Ped[] = [];
   /** Heat hook: the player's car bumped a ped (specs/04 crime table). */
   onPlayerBump: ((x: number, z: number) => void) | null = null;
+  /** Live cap (quality modes lower it without a reload). */
+  cap: number = config.peds.cap;
   private readonly parts: THREE.InstancedMesh[] = [];
   private spawnTimer = 0;
   /** Sidewalk nodes inside the spawn ring (refreshed ~1 Hz). */
@@ -94,6 +96,14 @@ export class PedSystem {
 
   get activeCount(): number {
     return this.peds.length;
+  }
+
+  /** Quality change: despawn down to the new cap immediately. */
+  cullToCap(): void {
+    while (this.peds.length > this.cap) {
+      const ped = this.peds.pop()!;
+      this.world.removeRigidBody(ped.body);
+    }
   }
 
   /** Everyone near a threat runs (specs/04 Flee trigger). */
@@ -177,7 +187,7 @@ export class PedSystem {
   }
 
   private trySpawn(px: number, pz: number, camYaw: number, hour: number): void {
-    if (this.peds.length >= config.peds.cap) return;
+    if (this.peds.length >= this.cap) return;
     if (this.nearbyNodes.length === 0) return;
     const node = this.sidewalks.nodes[this.nearbyNodes[this.rng.int(0, this.nearbyNodes.length - 1)]!]!;
     const dx = node.x - px;

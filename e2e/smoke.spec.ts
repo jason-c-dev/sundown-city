@@ -18,6 +18,12 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   await page.goto('/?seed=4242');
   await page.waitForFunction(() => window.__WORLD_READY === true, undefined, { timeout: 30_000 });
 
+  // The title screen holds the world frozen until New Game (specs/07).
+  await expect(page.locator('text=Sundown City').first()).toBeVisible();
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__game?.menus.screen)).toBe('none');
+
   // ?seed= must reach the RNG (determinism backbone for M3's identical-city gate).
   expect(await page.evaluate(() => window.__game?.seed)).toBe(4242);
 

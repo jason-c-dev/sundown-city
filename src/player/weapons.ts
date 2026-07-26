@@ -31,6 +31,8 @@ export class WeaponSystem {
   aiming = false;
   /** Occlusion check the game wires in: false = a wall blocks the shot. */
   canHit: ((from: THREE.Vector3, target: HitTarget) => boolean) | null = null;
+  /** Settings toggle (specs/05): soft aim assist on by default. */
+  aimAssistEnabled = true;
   private cooldown = 0;
   private reloading = 0;
 
@@ -113,7 +115,7 @@ export class WeaponSystem {
 
       // Aim assist: nearest target inside the cone wins (deterministic
       // over iteration order); occlusion is the caller's job via canHit.
-      const coneCos = Math.cos(c.aimAssistConeDeg * DEG);
+      const coneCos = Math.cos((this.aimAssistEnabled ? c.aimAssistConeDeg : 1.5) * DEG);
       let best: HitTarget | null = null;
       let bestDist = Infinity;
       for (const target of targets) {

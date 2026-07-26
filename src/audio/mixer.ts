@@ -10,6 +10,10 @@ export class Mixer {
   sfx: GainNode | null = null;
   music: GainNode | null = null;
   private readonly onStarted: (() => void)[] = [];
+  /** Desired bus levels, applied whenever the graph exists. */
+  private musicVolume = 0.7;
+  private sfxVolume = 0.8;
+  private muted = false;
 
   /** Register work to run once the context exists (e.g. starting voices). */
   whenStarted(fn: () => void): void {
@@ -29,6 +33,9 @@ export class Mixer {
         this.sfx.connect(this.master);
         this.music = this.ctx.createGain();
         this.music.connect(this.master);
+        // Settings are chosen before the first gesture creates the graph;
+        // apply them now or the sliders would lie for the whole session.
+        this.applyGains();
         for (const fn of this.onStarted) fn();
         this.onStarted.length = 0;
       }
@@ -49,11 +56,31 @@ export class Mixer {
   }
 
   setVolumes(musicVol: number, sfxVol: number): void {
-    if (this.music) this.music.gain.value = musicVol;
-    if (this.sfx) this.sfx.gain.value = sfxVol;
+    this.musicVolume = musicVol;
+    this.sfxVolume = sfxVol;
+    this.applyGains();
   }
 
-  /** Hard-mute for tab-hidden and fatal stops; unlock() resumes later. */
+  /**
+   * Real mute for menus and tab-hidden: gain to zero, which a stray
+   * keypress cannot undo (suspend() alone is reversed by auto-unlock).
+   */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.applyGains();
+  }
+
+  get isMuted(): boolean {
+    return this.muted;
+  }
+
+  private applyGains(): void {
+    const scale = this.muted ? 0 : 1;
+    if (this.music) this.music.gain.value = this.musicVolume * scale;
+    if (this.sfx) this.sfx.gain.value = this.sfxVolume * scale;
+  }
+
+  /** Hard-suspend for tab-hidden and fatal stops; unlock() resumes later. */
   suspend(): void {
     if (this.ctx && this.ctx.state === 'running') {
       void this.ctx.suspend().catch(() => {});

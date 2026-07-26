@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/jason-c-dev/sundown-city/actions/workflows/ci.yml"><img src="https://github.com/jason-c-dev/sundown-city/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
-  <img src="https://img.shields.io/badge/status-playable-brightgreen" alt="Status: playable" />
+  <img src="https://img.shields.io/badge/status-v1-brightgreen" alt="Status: v1" />
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript strict" />
   <img src="https://img.shields.io/badge/Three.js-WebGL-000000?logo=threedotjs&logoColor=white" alt="Three.js" />
   <img src="https://img.shields.io/badge/physics-Rapier-6a4c93" alt="Rapier physics" />
@@ -39,7 +39,7 @@ You play **Rae Solano**, back home to save your uncle Tito's taxi garage from th
 | ![M2 first car](docs/screenshots/m2-first-car.png) | ![M3 world](docs/screenshots/m3-world.png) |
 | ![M3 aerial](docs/screenshots/m3-aerial.png) | ![M3 night](docs/screenshots/m3-night.png) |
 | ![M4 living streets](docs/screenshots/m4-living-streets.png) | ![M5 pursuit](docs/screenshots/m5-pursuit.png) |
-| ![M6 campaign](docs/screenshots/m6-campaign.png) | |
+| ![M6 campaign](docs/screenshots/m6-campaign.png) | ![M7 title screen](docs/screenshots/m7-title.png) |
 
 ## Features (planned)
 
@@ -87,25 +87,112 @@ Checks: `pnpm typecheck`, `pnpm test`, `pnpm e2e:smoke`.
 |---|---|---|
 | **WASD** | Move | Throttle / brake / steer |
 | **Mouse** | Look | Look |
-| **LMB / RMB** | Attack / aim | |
+| **LMB / RMB** | Punch or shoot / aim | |
 | **Space** | Jump | Handbrake |
 | **Shift** | Sprint | |
-| **E** | Interact / enter | Exit |
+| **E** | Interact, start mission, enter car | Exit (or repaint at Sunset Sprays) |
 | **F** | | Horn |
-| **C** | | Camera toggle |
-| **R** | | Radio |
-| **M** | Full map | Full map |
-| **Esc / F3** | Pause / debug overlay | Pause / debug overlay |
+| **C** | | Chase / hood camera |
+| **R** | | Radio station |
+| **Esc** | Pause menu | Pause menu |
+| **F3** | Debug overlay | Debug overlay |
 
-## Dev cheats (URL params, dev builds only)
+Menus are keyboard-driven: **arrows** move and adjust, **Enter** selects or
+toggles, **Esc** goes back. When several things are in reach, standing inside
+a glowing mission marker gives **E** to the mission — step outside it to take
+a car parked on the same spot.
 
-`?seed=1977` deterministic city, `?bridges=open` unlock everything, `?heat=3` instant stars, `?mission=m04` jump the campaign, `?time=21` set the clock, `?quality=low` potato mode. **F3** shows fps, draw calls, entity counts, chunk queue, heat, and mission state.
+## Dev cheats (URL params)
+
+| Param | Effect |
+|---|---|
+| `?seed=1977` | pick the city; the same seed always generates the same city |
+| `?bridges=open` | both bridges unlocked from the start |
+| `?heat=3` | start with three wanted stars |
+| `?mission=m04` | flag earlier missions done so a later giver is live |
+| `?time=21` | set the clock (0-24); the full day/night cycle runs in 10 minutes |
+| `?quality=low` | no shadows, halved traffic/ped caps, tighter streaming |
+
+**F3** shows fps, frame ms, draw calls, triangles, active peds/traffic/police,
+physics bodies, current chunk, chunk queue, heat, mission id + step, and time
+of day. `window.__game` is the live root object in dev builds.
 
 ## Adding content (no code required)
 
-- **Missions**: drop a JSON file in `content/missions/` following the DSL in [`specs/06-missions.md`](specs/06-missions.md)
-- **Cars**: add an archetype to `content/cars.json` per [`specs/03-vehicles.md`](specs/03-vehicles.md)
-- **Radio**: create `public/radio/<Station Name>/` and drop MP3s in it; the station appears on R
+Everything below is data. Nothing in `src/` needs to change, and bad content
+fails loudly with the file and field named rather than silently misbehaving.
+
+### Missions
+
+Drop a JSON file in `content/missions/` and import it in
+`src/systems/campaign.ts` alongside the others. The DSL (validated by
+`src/missions/types.ts`) supports eleven step types:
+
+```json
+{
+  "id": "m07",
+  "title": "Night Shift",
+  "giver": { "landmark": "garage" },
+  "prereq": ["m06"],
+  "rewardCash": 500,
+  "intro": [{ "speaker": "Tito", "line": "One more run, Rae." }],
+  "steps": [
+    { "type": "goto", "target": { "landmark": "plaza" }, "objective": "Meet the contact" },
+    { "type": "deliver", "target": { "x": 120, "z": 40 }, "objective": "Make the drop", "timerSeconds": 90 },
+    { "type": "escape_heat", "maxStars": 0, "grantStars": 2, "objective": "Lose them" }
+  ]
+}
+```
+
+| Step | What it wants |
+|---|---|
+| `goto` / `drive_to` | reach `target` (on foot or in a car; `vehicleRequired` pins a mission car) |
+| `pickup_vehicle` | spawns `vehicle` at `target`; completes when the player drives it |
+| `pickup_item` / `deliver` | reach `target` on foot / by any means, `timerSeconds` optional |
+| `tail` / `chase_destroy` | follow or wreck a car declared in `routeCars` |
+| `escape_heat` | drop to `maxStars`; `grantStars` arms the pursuit when the step begins |
+| `timer_race` | ordered `checkpoints` against `seconds` |
+| `dialog` / `wait` | subtitles (E skips) / pacing |
+
+Targets are `{ "landmark": "garage" }` (resolved to the nearest matching
+landmark) or literal `{ "x": 0, "z": 0 }`, with an optional `radius`.
+
+### Cars
+
+Add an archetype to `content/cars.json`. Every field is validated as a
+positive number, so a typo names itself:
+
+```json
+"coupe": {
+  "mass": 1150, "topSpeed": 33, "brakeForce": 34, "reverseForce": 4200,
+  "engineForceCurve": [[0, 8600], [18, 7400], [33, 0]],
+  "maxSteerDeg": 33, "steerAtTopSpeedDeg": 8,
+  "suspensionRestLength": 0.35, "suspensionStiffness": 26,
+  "suspensionCompression": 2.4, "suspensionRelaxation": 3.6,
+  "frictionSlip": 10.5, "handbrakeRearFrictionMul": 0.25,
+  "body": { "length": 4.2, "width": 1.8, "height": 0.7, "cabinLength": 1.9, "cabinHeight": 0.45, "groundClearance": 0.35 },
+  "wheel": { "radius": 0.34, "width": 0.24 },
+  "doorOffsetRight": 1.15, "palette": ["#c23b2e"], "hornPitch": 1.1
+}
+```
+
+Where it shows up is `content/spawn.json`: add the name to any district's
+`archetypeWeights` and it joins that district's traffic and parked cars.
+
+### Districts and density
+
+`content/districts.json` drives building heights, palettes, awnings, neon,
+parks, and parking. `content/spawn.json` sets traffic/ped density per
+district plus the night multipliers.
+
+### Radio
+
+Create `public/radio/<Station Name>/` and drop MP3s in it. Folders become
+stations automatically (scanned with `import.meta.glob`), shuffled per
+station with resume-where-you-left-off, cycled with **R** while driving.
+The repo ships no music: the built-in **SunFM** is a Web Audio synthwave
+sequencer, and every other sound in the game — engines, sirens, gunfire,
+gulls, the lot — is synthesized at runtime.
 
 ## Roadmap
 
@@ -118,7 +205,7 @@ Checks: `pnpm typecheck`, `pnpm test`, `pnpm e2e:smoke`.
 | M4 | Traffic, pedestrians, lights, parked cars | ✅ |
 | M5 | Heat, pursuits, busted/wasted, repaint shop | ✅ |
 | M6 | Mission framework + six-mission campaign, save/load | ✅ |
-| M7 | Audio, radio, menus, polish, perf pass | ⬜ |
+| M7 | Audio, radio, menus, polish, perf pass | ✅ |
 | M8 | Stretch: SMG, races, taxi job, collectibles, SWAT, weather | ⬜ |
 
 Full acceptance criteria live in [`specs/08-milestones.md`](specs/08-milestones.md).

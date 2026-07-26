@@ -95,8 +95,11 @@ export class TrafficSystem {
     }
   }
 
+  /** Live cap (quality modes lower it without a reload). */
+  cap: number = config.traffic.cap;
+
   private trySpawn(px: number, pz: number, camYaw: number, hour: number): void {
-    if (this.cars.length >= config.traffic.cap) return;
+    if (this.cars.length >= this.cap) return;
     if (this.nearbyEdges.length === 0) return;
     const edge = this.nearbyEdges[this.rng.int(0, this.nearbyEdges.length - 1)]!;
     const p = { x: 0, z: 0 };
@@ -216,7 +219,7 @@ export class TrafficSystem {
     }
     if (!this.burstDone && this.nearbyEdges.length > 0) {
       this.burstDone = true;
-      for (let i = 0; i < config.traffic.cap; i++) this.trySpawn(playerX, playerZ, camYaw, hour);
+      for (let i = 0; i < this.cap; i++) this.trySpawn(playerX, playerZ, camYaw, hour);
     }
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
@@ -328,6 +331,12 @@ export class TrafficSystem {
    * Carjack (specs/03): hand the nearest ambient car to the game as a real
    * vehicle spec; the ambient entry despawns and its driver flees.
    */
+  cullToCap(batches: CarBatches | null): void {
+    if (!batches) return;
+    while (this.cars.length > this.cap) this.despawn(this.cars.length - 1, batches);
+    batches.commit();
+  }
+
   takeCarNear(
     x: number,
     z: number,

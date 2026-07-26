@@ -40,8 +40,9 @@ export class OrbitShoulderCamera {
     const c = config.cameraOnFoot;
 
     input.consumeMouseDelta(this._mouse);
-    this.yaw -= this._mouse.x * c.sensitivityRadPerPx;
-    this.pitch += this._mouse.y * c.sensitivityRadPerPx;
+    const sens = c.sensitivityRadPerPx * this.sensitivityScale;
+    this.yaw -= this._mouse.x * sens;
+    this.pitch += this._mouse.y * sens * (this.invertY ? -1 : 1);
     const minPitch = c.pitchMinDeg * DEG;
     const maxPitch = c.pitchMaxDeg * DEG;
     if (this.pitch < minPitch) this.pitch = minPitch;
@@ -112,6 +113,9 @@ export class OrbitShoulderCamera {
 
   /** Aim mode (specs/05): FOV narrows 62 -> 50. */
   aiming = false;
+  /** Settings (specs/07): mouse sensitivity multiplier and invert-Y. */
+  sensitivityScale = 1;
+  invertY = false;
 
   /** Apply the interpolated transform to the render camera. */
   apply(camera: THREE.PerspectiveCamera, alpha: number): void {

@@ -6,7 +6,12 @@
 export class ScreenFx {
   private readonly overlay: HTMLDivElement;
   private readonly text: HTMLDivElement;
+  private readonly vignette: HTMLDivElement;
+  private readonly boot: HTMLDivElement;
+  private readonly bootBar: HTMLDivElement;
   private busy = false;
+  private damagePulse = 0;
+  private heartbeat = 0;
 
   constructor(
     parent: HTMLElement,
@@ -36,6 +41,77 @@ export class ScreenFx {
     ].join(';');
     this.overlay.appendChild(this.text);
     parent.appendChild(this.overlay);
+
+    // Damage / low-HP vignette (specs/07): a radial edge glow, no shader.
+    this.vignette = document.createElement('div');
+    this.vignette.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'pointer-events:none',
+      'opacity:0',
+      'z-index:1400',
+      'background:radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(150,20,20,0.85) 100%)',
+    ].join(';');
+    parent.appendChild(this.vignette);
+
+    // Boot screen with chunk-streaming progress.
+    this.boot = document.createElement('div');
+    this.boot.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'display:flex',
+      'flex-direction:column',
+      'align-items:center',
+      'justify-content:center',
+      'gap:22px',
+      'background:linear-gradient(180deg,#2a1a33 0%,#6e3a56 60%,#ff9b54 100%)',
+      'color:#ffd9a0',
+      'font:600 40px/1 system-ui,sans-serif',
+      'letter-spacing:0.24em',
+      'text-transform:uppercase',
+      'transition:opacity 0.6s ease',
+      'z-index:1700',
+    ].join(';');
+    const bootTitle = document.createElement('div');
+    bootTitle.textContent = 'Sundown City';
+    const barOuter = document.createElement('div');
+    barOuter.style.cssText =
+      'width:280px;height:6px;border-radius:3px;background:rgba(12,12,16,0.5);overflow:hidden';
+    this.bootBar = document.createElement('div');
+    this.bootBar.style.cssText = 'height:100%;width:0%;background:#ff8c42;transition:width 0.2s ease';
+    barOuter.appendChild(this.bootBar);
+    this.boot.append(bootTitle, barOuter);
+    parent.appendChild(this.boot);
+  }
+
+  /** Boot progress in [0,1]; call hideBoot() when the world is ready. */
+  setBootProgress(fraction: number): void {
+    this.bootBar.style.width = `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%`;
+  }
+
+  hideBoot(): void {
+    if (this.boot.style.display === 'none') return;
+    this.boot.style.opacity = '0';
+    window.setTimeout(() => {
+      this.boot.style.display = 'none';
+    }, 650);
+  }
+
+  /** Flash the damage vignette (specs/07). */
+  pulseDamage(): void {
+    this.damagePulse = 0.55;
+  }
+
+  /** Per-frame vignette drive: pulse decay plus a low-HP heartbeat. */
+  updateVignette(dt: number, hpFraction: number): void {
+    if (this.damagePulse > 0) this.damagePulse = Math.max(0, this.damagePulse - dt * 1.6);
+    let intensity = this.damagePulse;
+    if (hpFraction < 0.3) {
+      this.heartbeat += dt * (2.4 + (0.3 - hpFraction) * 6);
+      const beat = Math.max(0, Math.sin(this.heartbeat));
+      intensity = Math.max(intensity, 0.18 + beat * 0.3 * (1 - hpFraction / 0.3));
+    }
+    this.vignette.style.opacity = intensity.toFixed(3);
   }
 
   get active(): boolean {

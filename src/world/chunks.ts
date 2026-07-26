@@ -48,6 +48,8 @@ export class ChunkManager {
   private centerCx = Number.NaN;
   private centerCz = Number.NaN;
   private lastRadius = -1;
+  /** Live driving radius (quality modes tighten it). */
+  drivingRadius: number = config.chunks.radiusDriving;
   private initialSet: Set<string> | null = null;
   private onReady: (() => void) | null = null;
 
@@ -103,7 +105,7 @@ export class ChunkManager {
     const s = config.chunks.size;
     const cx = Math.floor(x / s);
     const cz = Math.floor(z / s);
-    const radius = driving ? config.chunks.radiusDriving : config.chunks.radiusOnFoot;
+    const radius = driving ? this.drivingRadius : config.chunks.radiusOnFoot;
     if (cx === this.centerCx && cz === this.centerCz && radius === this.lastRadius) return;
     this.centerCx = cx;
     this.centerCz = cz;
