@@ -79,6 +79,19 @@ describe('Input', () => {
     expect(input.pressed('moveForward')).toBe(true);
   });
 
+  it('framePressed is frame-scoped and independent of endStep', () => {
+    const input = new Input();
+    input.handleKeyDown(key('F3'));
+    expect(input.framePressed('debugOverlay')).toBe(true);
+    // Fixed-step consumption does not eat the UI edge...
+    input.endStep();
+    expect(input.framePressed('debugOverlay')).toBe(true);
+    expect(input.pressed('debugOverlay')).toBe(false);
+    // ...but the end of the rendered frame does.
+    input.endFrame();
+    expect(input.framePressed('debugOverlay')).toBe(false);
+  });
+
   it('unbound codes are ignored', () => {
     const input = new Input();
     input.handleKeyDown(key('KeyQ'));

@@ -66,6 +66,8 @@ export class Input {
   private readonly downSet = new Set<Action>();
   private readonly pressedSet = new Set<Action>();
   private readonly releasedSet = new Set<Action>();
+  /** Render-frame-scoped press edges for UI (overlay, menus) — see framePressed. */
+  private readonly framePressedSet = new Set<Action>();
   private readonly mouseDownSet = new Set<number>();
   private readonly mousePressedSet = new Set<number>();
   private mouseDX = 0;
@@ -82,6 +84,7 @@ export class Input {
     if (held === 1) {
       this.downSet.add(action);
       this.pressedSet.add(action);
+      this.framePressedSet.add(action);
     }
   }
 
@@ -164,6 +167,15 @@ export class Input {
     return this.pressedSet.has(action);
   }
 
+  /**
+   * Went down since the last rendered frame. UI reads this (overlay, pause
+   * menu): it works even when the simulation is paused and fixed steps are
+   * not running.
+   */
+  framePressed(action: Action): boolean {
+    return this.framePressedSet.has(action);
+  }
+
   /** Went up since the last consumed fixed step. */
   released(action: Action): boolean {
     return this.releasedSet.has(action);
@@ -186,12 +198,17 @@ export class Input {
   }
 
   /**
-   * Clear edge state. Call after EACH fixed step (the loop owner does this),
-   * never per rendered frame — see the class doc for why.
+   * Clear fixed-step edge state. Call after EACH fixed step (the loop owner
+   * does this), never per rendered frame — see the class doc for why.
    */
   endStep(): void {
     this.pressedSet.clear();
     this.releasedSet.clear();
     this.mousePressedSet.clear();
+  }
+
+  /** Clear frame-scoped UI edges. Call once at the end of every rendered frame. */
+  endFrame(): void {
+    this.framePressedSet.clear();
   }
 }

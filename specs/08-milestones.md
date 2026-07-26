@@ -13,11 +13,11 @@ Work top to bottom. **Gate rule: do not begin the next milestone until every box
 **Verify:** open dev server, see cube at 60 fps, F3 toggles, no console errors.
 
 ## M1: On foot
-- [ ] Test slab scene (flag in config): flat island chunk + a few collision boxes and a ramp
-- [ ] Character controller per specs/05: walk, sprint, jump, step-up, slope limit
-- [ ] Orbit shoulder camera with collision; sensitivity from settings values
-- [ ] Player low-poly rig with walk cycle; turns toward movement
-- [ ] 60 fps; smoke screenshot shows player on slab
+- [x] Test slab scene (flag in config): flat island chunk + a few collision boxes and a ramp
+- [x] Character controller per specs/05: walk, sprint, jump, step-up, slope limit
+- [x] Orbit shoulder camera with collision; sensitivity from settings values
+- [x] Player low-poly rig with walk cycle; turns toward movement
+- [x] 60 fps; smoke screenshot shows player on slab
 
 **Verify:** run around the slab, jump onto a box, camera never clips through geometry.
 

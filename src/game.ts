@@ -3,10 +3,15 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { config } from './config';
 import { EventBus } from './core/events';
 import { Input } from './core/input';
+import { lerpAngle } from './core/mathUtils';
 import { Rng, resolveSeed } from './core/rng';
 import { GameClock } from './core/time';
+import { animateWalk, buildHumanoidRig, type HumanoidRig } from './npc/rig';
+import { OrbitShoulderCamera } from './player/camera';
+import { PlayerController } from './player/controller';
 import { DebugOverlay, makeEmptyStats } from './ui/debugOverlay';
 import { showFatal } from './ui/fatal';
+import { buildTestSlab } from './world/testSlab';
 
 /**
  * Root game object: owns the loop, renderer, physics world, and core services.
@@ -27,21 +32,14 @@ export class Game {
   readonly renderer: THREE.WebGLRenderer;
   readonly physics: RAPIER.World;
 
+  readonly player: PlayerController;
+  private readonly playerRig: HumanoidRig;
+  private readonly camRig: OrbitShoulderCamera;
+
   readonly stats = makeEmptyStats();
   private readonly overlay: DebugOverlay;
 
-  // M0 scaffold scene: a logic-animated spinning cube (proves interpolation)
-  // and a falling cube (proves the physics pipeline). Both replaced at M1.
-  private readonly spinCube: THREE.Mesh;
-  private spinPrev = 0;
-  private spinCurr = 0;
-  private readonly dropCube: THREE.Mesh;
-  private readonly dropBody: RAPIER.RigidBody;
-  private readonly dropPrevPos = new THREE.Vector3();
-  private readonly dropCurrPos = new THREE.Vector3();
-  private readonly dropPrevQuat = new THREE.Quaternion();
-  private readonly dropCurrQuat = new THREE.Quaternion();
-
+  private readonly _feet = new THREE.Vector3();
   private rafId = 0;
   private lastFrameTime = 0;
   private readyFired = false;
@@ -68,8 +66,6 @@ export class Game {
       config.render.nearPlane,
       config.render.farPlane,
     );
-    this.camera.position.set(...config.scaffold.cameraPos);
-    this.camera.lookAt(...config.scaffold.cameraLookAt);
 
     const hemi = new THREE.HemisphereLight(
       config.render.hemiSkyColor,
@@ -90,55 +86,34 @@ export class Game {
     sun.shadow.camera.far = config.render.shadowFar;
     this.scene.add(sun);
 
-    const { slabSize } = config.scaffold;
-    const slab = new THREE.Mesh(
-      new THREE.BoxGeometry(slabSize, 1, slabSize),
-      new THREE.MeshLambertMaterial({ color: config.scaffold.slabColor }),
-    );
-    slab.position.y = -0.5;
-    slab.receiveShadow = true;
-    this.scene.add(slab);
-
-    const spinSize = config.scaffold.spinCubeSize;
-    this.spinCube = new THREE.Mesh(
-      new THREE.BoxGeometry(spinSize, spinSize, spinSize),
-      new THREE.MeshLambertMaterial({ color: config.scaffold.spinCubeColor }),
-    );
-    this.spinCube.position.set(0, config.scaffold.spinCubeY, 0);
-    this.spinCube.castShadow = true;
-    this.scene.add(this.spinCube);
-
     this.physics = new RAPIER.World({ x: 0, y: config.physics.gravityY, z: 0 });
     this.physics.timestep = this.clock.stepSeconds;
 
-    const groundBody = this.physics.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-    this.physics.createCollider(
-      RAPIER.ColliderDesc.cuboid(slabSize / 2, 0.5, slabSize / 2).setTranslation(0, -0.5, 0),
-      groundBody,
-    );
+    if (config.scenes.testSlab) buildTestSlab(this.scene, this.physics);
 
-    this.dropCube = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshLambertMaterial({ color: config.scaffold.dropCubeColor }),
-    );
-    this.dropCube.castShadow = true;
-    this.scene.add(this.dropCube);
-
-    this.dropBody = this.physics.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic().setTranslation(...config.scaffold.dropCubeSpawn),
-    );
-    this.physics.createCollider(
-      RAPIER.ColliderDesc.cuboid(0.5, 0.5, 0.5).setRestitution(config.scaffold.dropCubeRestitution),
-      this.dropBody,
-    );
-    this.dropBody.setAngvel(config.scaffold.dropCubeAngvel, true);
-    const t = this.dropBody.translation();
-    this.dropCurrPos.set(t.x, t.y, t.z);
-    this.dropPrevPos.copy(this.dropCurrPos);
-    this.dropCube.position.copy(this.dropCurrPos);
+    const [sx, sy, sz] = config.scaffold.playerSpawn;
+    this.player = new PlayerController(this.physics, { x: sx, y: sy, z: sz });
+    this.playerRig = buildHumanoidRig(config.player.colors);
+    this.scene.add(this.playerRig.root);
+    this.camRig = new OrbitShoulderCamera(this.physics, this.player.body);
+    // Seed the camera buffers now: the first rendered frame may precede the
+    // first fixed step, and it must not render from an uninitialized origin.
+    this.feetOf(this.player.currPos, this._feet);
+    this.camRig.update(this.input, this._feet);
 
     this.overlay = new DebugOverlay(document.body);
     this.input.attach(window);
+
+    canvas.addEventListener('click', () => {
+      try {
+        // Chrome returns a promise here despite the void typing; a rejection
+        // (esc'd lock, sandboxed frame) must not surface as a console error.
+        const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+        p?.catch?.(() => {});
+      } catch {
+        // Pointer lock unavailable — mouse look still works unlocked.
+      }
+    });
 
     window.addEventListener('resize', this.onResize);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -162,7 +137,16 @@ export class Game {
       this.lastFrameTime = now;
 
       this.clock.tick(deltaMs, this.fixedUpdate);
+
+      // UI edges live at frame rate so they work while paused (F3 must
+      // always work; the M7 pause menu reads Escape the same way).
+      if (this.input.framePressed('debugOverlay')) this.overlay.toggle();
+      // While paused no fixed step consumes edges — drop them so a stray
+      // keypress during a pause does not replay as an action on resume.
+      if (this.clock.paused || this.clock.timescale === 0) this.input.endStep();
+
       this.render(this.clock.alpha);
+      this.input.endFrame();
 
       this.rafId = requestAnimationFrame(this.frame);
     } catch (err) {
@@ -176,28 +160,27 @@ export class Game {
   };
 
   private readonly fixedUpdate = (dt: number): void => {
-    // Spec update order: input first; systems slot in as milestones land.
-    if (this.input.pressed('debugOverlay')) this.overlay.toggle();
-
-    this.spinPrev = this.spinCurr;
-    this.spinCurr += config.scaffold.cubeSpinRadPerSec * dt;
-
-    this.dropPrevPos.copy(this.dropCurrPos);
-    this.dropPrevQuat.copy(this.dropCurrQuat);
+    // Spec update order: input -> player -> (vehicles/traffic/peds/police/
+    // missions as milestones land) -> physics -> cameras.
+    this.player.update(dt, this.input, this.camRig.yaw);
     this.physics.step();
-    const t = this.dropBody.translation();
-    const r = this.dropBody.rotation();
-    this.dropCurrPos.set(t.x, t.y, t.z);
-    this.dropCurrQuat.set(r.x, r.y, r.z, r.w);
+
+    this.feetOf(this.player.currPos, this._feet);
+    this.camRig.update(this.input, this._feet);
 
     // Edge state is consumed at fixed-step granularity — see core/input.ts.
     this.input.endStep();
   };
 
   private render(alpha: number): void {
-    this.spinCube.rotation.y = this.spinPrev + (this.spinCurr - this.spinPrev) * alpha;
-    this.dropCube.position.lerpVectors(this.dropPrevPos, this.dropCurrPos, alpha);
-    this.dropCube.quaternion.slerpQuaternions(this.dropPrevQuat, this.dropCurrQuat, alpha);
+    // Player rig follows the interpolated capsule, origin at the feet.
+    this._feet.lerpVectors(this.player.prevPos, this.player.currPos, alpha);
+    this._feet.y -= PlayerController.centerToFeet;
+    this.playerRig.root.position.copy(this._feet);
+    this.playerRig.root.rotation.y = lerpAngle(this.player.prevYaw, this.player.currYaw, alpha);
+    animateWalk(this.playerRig, this.player.walkPhase, this.player.moveIntensity);
+
+    this.camRig.apply(this.camera, alpha);
 
     this.renderer.render(this.scene, this.camera);
 
@@ -209,12 +192,18 @@ export class Game {
     this.overlay.update(this.stats, this.clock.frameMs);
 
     if (!this.readyFired) {
-      // M0: ready after the first rendered frame. From M3 this waits for the
-      // initial chunk radius instead.
+      // Pre-M3: ready after the first rendered frame. From M3 this waits for
+      // the initial chunk radius instead.
       this.readyFired = true;
       window.__WORLD_READY = true;
       this.bus.emit('WORLD_READY');
     }
+  }
+
+  /** Capsule center -> feet position, allocation-free. */
+  private feetOf(center: THREE.Vector3, out: THREE.Vector3): void {
+    out.copy(center);
+    out.y -= PlayerController.centerToFeet;
   }
 
   private readonly onResize = (): void => {
