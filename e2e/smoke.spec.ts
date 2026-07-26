@@ -3,8 +3,13 @@ import { expect, test } from '@playwright/test';
 /**
  * Smoke gate (CLAUDE.md): boots the game, waits for window.__WORLD_READY,
  * screenshots to /screenshots, and fails on any console error or pageerror.
- * Also drives the player briefly so the input -> controller -> physics chain
- * stays verified end to end.
+ * Also drives the player so the input -> controller -> physics chain stays
+ * verified end to end.
+ *
+ * PERMANENT (v1.0.1): the title screen is dismissed by MOUSE CLICK and W is
+ * held ~2 s with a position-delta assertion. v1 shipped unplayable for mouse
+ * users because menus were keyboard-only and the gate only ever pressed
+ * Enter. Menus must stay operable by both modalities; do not weaken either.
  */
 test('boots clean: world ready, renders, player moves, overlay works, zero console errors', async ({
   page,
@@ -19,25 +24,28 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   await page.waitForFunction(() => window.__WORLD_READY === true, undefined, { timeout: 30_000 });
 
   // The title screen holds the world frozen until New Game (specs/07).
+  // Dismiss it the way a player does: clicking the button.
   await expect(page.locator('text=Sundown City').first()).toBeVisible();
-  await page.keyboard.press('Enter');
+  await page.locator('text=New Game').first().click();
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__game?.menus.screen)).toBe('none');
 
   // ?seed= must reach the RNG (determinism backbone for M3's identical-city gate).
   expect(await page.evaluate(() => window.__game?.seed)).toBe(4242);
 
-  // Let the player settle onto the slab, then walk forward for ~0.7 s.
+  // Let the player settle onto the slab, then hold W for ~2 s. A build
+  // where the player cannot move is a failed gate regardless of what
+  // renders — this assertion is permanent.
   await page.waitForTimeout(800);
   const before = await page.evaluate(() => {
     const p = window.__game!.player.currPos;
     return { x: p.x, z: p.z };
   });
   await page.keyboard.down('w');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(700);
   // Mid-walk: the gallery shot should show the walk cycle, not a statue.
   await page.screenshot({ path: 'screenshots/smoke-walk.png' });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(1300);
   await page.keyboard.up('w');
   const after = await page.evaluate(() => {
     const p = window.__game!.player.currPos;
@@ -45,6 +53,23 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   });
   const moved = Math.hypot(after.x - before.x, after.z - before.z);
   expect(moved).toBeGreaterThan(0.8);
+
+  // Esc/pause round-trip in both modalities: keyboard resume, then mouse
+  // resume. Both menus must stay operable by mouse (see header). Park the
+  // cursor first: hover follows the mouse, and a menu row rendering under
+  // a stationary cursor would steal the selection from Resume.
+  await page.mouse.move(5, 5);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.__game!.menus.screen)).toBe('pause');
+  await page.keyboard.press('Enter'); // Resume is the first row
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.__game!.menus.screen)).toBe('none');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await page.locator('text=Resume').first().click();
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(() => window.__game!.menus.screen)).toBe('none');
 
   // --- M2: reach the parked sedan, enter, drive, hood cam, exit. ---
   // Walk to the car's door rather than guessing a heading: the world is

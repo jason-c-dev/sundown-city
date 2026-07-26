@@ -1,8 +1,10 @@
 import { config } from '../config';
 
 /**
- * Title, pause, and settings menus (specs/07). Full keyboard navigation,
- * no dead ends, settings persisted separately from saves.
+ * Title, pause, and settings menus (specs/07). Every row is operable by
+ * keyboard AND mouse — a mouse-only player must never dead-end (v1.0.1:
+ * keyboard-only menus shipped a game nobody could start by clicking).
+ * Settings persisted separately from saves.
  */
 export interface Settings {
   music: number;
@@ -129,8 +131,8 @@ export class Menus {
       screen === 'title' ? 'Sundown City' : screen === 'pause' ? 'Paused' : 'Settings';
     this.hint.textContent =
       screen === 'settings'
-        ? 'Arrows adjust · Enter toggles · Esc back'
-        : 'Arrows move · Enter select · Esc back';
+        ? 'Arrows or click adjust · Enter toggles · Esc back'
+        : 'Arrows move · Enter or click select · Esc back';
     this.render();
   }
 
@@ -277,7 +279,25 @@ export class Menus {
         `color:${disabled ? 'rgba(255,255,255,0.35)' : '#fff'}`,
         'letter-spacing:0.06em',
         `font-weight:${selected ? '600' : '400'}`,
+        `cursor:${disabled ? 'default' : 'pointer'}`,
       ].join(';');
+      el.addEventListener('mouseenter', () => {
+        if (this.index === i || row.enabled?.() === false) return;
+        this.index = i;
+        this.render();
+      });
+      el.addEventListener('click', (e) => {
+        if (row.enabled?.() === false) return;
+        this.index = i;
+        if (row.activate) {
+          row.activate();
+        } else if (row.left && row.right) {
+          // Slider rows: left half steps down, right half steps up.
+          const box = el.getBoundingClientRect();
+          (e.clientX < box.left + box.width / 2 ? row.left : row.right)();
+        }
+        if (this.screen !== 'none') this.render();
+      });
       this.list.appendChild(el);
     });
   }

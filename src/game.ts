@@ -716,6 +716,10 @@ export class Game {
     // Menu navigation piles up mouse movement; drop it so the camera does
     // not whip on resume.
     this.input.consumeMouseDelta(this._mouseScratch);
+    // The mousedown of a menu click (or a Space select) is still a latched
+    // press edge — drain it so the first step after resume cannot punch,
+    // fire, or jump. The per-frame drain at timescale 0 misses this frame.
+    this.input.endStep();
   }
 
   /** Esc: pause (timescale 0) with the menu up; the world still renders. */
