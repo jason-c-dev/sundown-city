@@ -169,6 +169,9 @@ export function buildLandmarks(network: RoadNetwork): Landmark[] {
   place('garage', 'centro', centro.cx + centro.halfW - mC - 60, centro.cz + 90, 26, 20, -Math.PI / 2);
   place('spray_shop', 'centro', centro.cx - centro.halfW + mC + 60, centro.cz - 60, 22, 16);
   place('hospital', 'centro', centro.cx - 100, centro.cz + 120, 30, 22);
+  // City impound on Centro's Puerto-facing west waterfront: m03 must be
+  // reachable before any bridge opens (see DECISIONS.md).
+  place('impound', 'centro', centro.cx - centro.halfW + mC + 40, centro.cz + 150, 46, 36);
 
   // Norte: lighthouse on the NW point, beach motel, hospital.
   place('lighthouse', 'norte', norte.cx - norte.halfW + 26, norte.cz - norte.halfD + 26, 14, 14);
@@ -180,7 +183,6 @@ export function buildLandmarks(network: RoadNetwork): Landmark[] {
   for (let i = 0; i < 4; i++) {
     place('crane', 'puerto', puerto.cx - 90 + i * 60, craneZ, 10, 10);
   }
-  place('impound', 'puerto', puerto.cx + 70, puerto.cz + 60, 46, 36);
   place('radio_tower', 'puerto', puerto.cx - 60, puerto.cz - puerto.halfD + mP + 40, 12, 12);
   place('hospital', 'puerto', puerto.cx + 20, puerto.cz - 40, 24, 18);
 

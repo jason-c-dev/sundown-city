@@ -157,26 +157,36 @@ export class DrivingSystem {
     const rightZ = hoodX;
     const exitDist = car.spec.doorOffsetRight + config.vehicle.exitClearance;
 
-    for (const side of [1, -1]) {
-      const dirX = rightX * side;
-      const dirZ = rightZ * side;
+    // Doors first, then squeeze out front or back — being sealed inside a
+    // parked car with a wall on one side and traffic on the other is not a
+    // fail state the player can solve.
+    const exits: [number, number][] = [
+      [rightX, rightZ],
+      [-rightX, -rightZ],
+      [hoodX, hoodZ],
+      [-hoodX, -hoodZ],
+    ];
+    for (const [dirX, dirZ] of exits) {
       // Anything solid blocks a door: walls, other cars, peds.
+      // Front/back exits clear the bumper, not just the door.
+      const alongHood = Math.abs(dirX * hoodX + dirZ * hoodZ) > 0.5;
+      const dist = alongHood ? car.spec.body.length / 2 + config.vehicle.exitClearance : exitDist;
       const toi = castSphere(
         this.world,
         this.clearanceBall,
         car.currPos,
         { x: dirX, y: 0, z: dirZ },
-        exitDist,
+        dist,
         CAST_HIT_SOLID,
         car.body,
       );
-      if (toi !== null && toi < exitDist) continue; // this side is blocked
+      if (toi !== null && toi < dist) continue; // this side is blocked
 
       const speed = Math.abs(car.speed);
       player.teleport(
-        car.currPos.x + dirX * exitDist,
+        car.currPos.x + dirX * dist,
         car.currPos.y + config.vehicle.exitDropHeight,
-        car.currPos.z + dirZ * exitDist,
+        car.currPos.z + dirZ * dist,
       );
       player.setGhost(false);
       // Face the way the car points, like you stepped out of it.
@@ -199,6 +209,23 @@ export class DrivingSystem {
       prompt.hide();
       return;
     }
-    this.blockedTimer = config.vehicle.blockedPromptSeconds;
+
+    // Every side blocked (boxed in by traffic, walls, or a pile-up): show
+    // the feedback, but never trap the player — after a moment, climb out
+    // over the roof rather than soft-locking the run.
+    if (this.blockedTimer <= 0) {
+      this.blockedTimer = config.vehicle.blockedPromptSeconds;
+      return;
+    }
+    player.teleport(car.currPos.x, car.currPos.y + config.vehicle.roofExitHeight, car.currPos.z);
+    player.setGhost(false);
+    player.currYaw = yaw;
+    player.prevYaw = yaw;
+    this.drivingCar = null;
+    this.flipArm = 0;
+    this.flipHold = 0;
+    this.blockedTimer = 0;
+    this.bus.emit('PLAYER_EXITED_CAR', { carId: car.id });
+    prompt.hide();
   }
 }

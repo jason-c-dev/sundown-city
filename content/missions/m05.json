@@ -1,0 +1,80 @@
+{
+  "id": "m05",
+  "title": "Cranes and Containers",
+  "giver": {
+    "landmark": "garage"
+  },
+  "prereq": [
+    "m04"
+  ],
+  "rewardCash": 600,
+  "unlock": "bridge_puerto",
+  "intro": [
+    {
+      "speaker": "Rae",
+      "line": "Ten checkpoints along the waterfront. Winner runs the port lanes."
+    },
+    {
+      "speaker": "Tito",
+      "line": "Win me those gate codes, Rae."
+    }
+  ],
+  "steps": [
+    {
+      "type": "timer_race",
+      "seconds": 115,
+      "objective": "Beat the smugglers' time",
+      "checkpoints": [
+        {
+          "x": -240,
+          "z": 362
+        },
+        {
+          "x": -140,
+          "z": 362
+        },
+        {
+          "x": -40,
+          "z": 362
+        },
+        {
+          "x": 80,
+          "z": 362
+        },
+        {
+          "x": 200,
+          "z": 362
+        },
+        {
+          "x": 282,
+          "z": 320
+        },
+        {
+          "x": 282,
+          "z": 220
+        },
+        {
+          "x": 282,
+          "z": 120
+        },
+        {
+          "x": 282,
+          "z": 20
+        },
+        {
+          "x": 240,
+          "z": -2
+        }
+      ]
+    },
+    {
+      "type": "dialog",
+      "lines": [
+        {
+          "speaker": "Tito",
+          "line": "The codes are yours. Puerto bridge is open, mija."
+        }
+      ]
+    }
+  ]
+}

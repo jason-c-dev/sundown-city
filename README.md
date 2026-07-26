@@ -39,6 +39,7 @@ You play **Rae Solano**, back home to save your uncle Tito's taxi garage from th
 | ![M2 first car](docs/screenshots/m2-first-car.png) | ![M3 world](docs/screenshots/m3-world.png) |
 | ![M3 aerial](docs/screenshots/m3-aerial.png) | ![M3 night](docs/screenshots/m3-night.png) |
 | ![M4 living streets](docs/screenshots/m4-living-streets.png) | ![M5 pursuit](docs/screenshots/m5-pursuit.png) |
+| ![M6 campaign](docs/screenshots/m6-campaign.png) | |
 
 ## Features (planned)
 
@@ -116,7 +117,7 @@ Checks: `pnpm typecheck`, `pnpm test`, `pnpm e2e:smoke`.
 | M3 | Three-island world gen, streaming, minimap, day/night | ✅ |
 | M4 | Traffic, pedestrians, lights, parked cars | ✅ |
 | M5 | Heat, pursuits, busted/wasted, repaint shop | ✅ |
-| M6 | Mission framework + six-mission campaign, save/load | ⬜ |
+| M6 | Mission framework + six-mission campaign, save/load | ✅ |
 | M7 | Audio, radio, menus, polish, perf pass | ⬜ |
 | M8 | Stretch: SMG, races, taxi job, collectibles, SWAT, weather | ⬜ |
 

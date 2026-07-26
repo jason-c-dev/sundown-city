@@ -133,6 +133,13 @@ export class CarPhysics {
     Object.assign(this.prevRot, rot);
   }
 
+  /** Car HP (specs/03); mission fail conditions read `destroyed`. */
+  hp = 100;
+
+  get destroyed(): boolean {
+    return this.hp <= 0;
+  }
+
   /** Signed forward speed in m/s (+ = the way the hood points). */
   get speed(): number {
     return -this.vehicle.currentVehicleSpeed();

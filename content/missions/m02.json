@@ -1,0 +1,59 @@
+{
+  "id": "m02",
+  "title": "Fares and Favors",
+  "giver": {
+    "landmark": "garage"
+  },
+  "prereq": [
+    "m01"
+  ],
+  "rewardCash": 200,
+  "intro": [
+    {
+      "speaker": "Tito",
+      "line": "Three regulars, three rides. The meter pays the Marlin Club's interest this week."
+    },
+    {
+      "speaker": "Rae",
+      "line": "Point me at them."
+    }
+  ],
+  "steps": [
+    {
+      "type": "deliver",
+      "target": {
+        "landmark": "plaza",
+        "radius": 10
+      },
+      "objective": "Drop the first fare at the plaza",
+      "timerSeconds": 90
+    },
+    {
+      "type": "deliver",
+      "target": {
+        "landmark": "hospital",
+        "radius": 10
+      },
+      "objective": "Run the nurse to the hospital",
+      "timerSeconds": 90
+    },
+    {
+      "type": "deliver",
+      "target": {
+        "landmark": "city_hall",
+        "radius": 12
+      },
+      "objective": "Get the clerk to city hall",
+      "timerSeconds": 90
+    },
+    {
+      "type": "dialog",
+      "lines": [
+        {
+          "speaker": "Tito",
+          "line": "Interest paid. Principal's another story."
+        }
+      ]
+    }
+  ]
+}

@@ -60,6 +60,9 @@ export class PoliceSystem {
   private strobeTime = 0;
   private carBustTimer = 0;
   private bustedFired = false;
+  /** Pursuit targets the last SEEN position — losing them must be possible. */
+  private readonly lastKnown = { x: 0, z: 0, vx: 0, vz: 0 };
+  private unseenFor = Infinity;
 
   onDamagePlayer: ((amount: number) => void) | null = null;
   private readonly losBall: RAPIER.Ball;
@@ -103,18 +106,49 @@ export class PoliceSystem {
     return 'hit';
   }
 
+  /** True while any cop actually sees the player (range + line of sight). */
+  seesPlayer(px: number, pz: number): boolean {
+    const range = config.heat.copSightRange;
+    for (const c of this.cruisers) {
+      if (
+        Math.hypot(c.car.currPos.x - px, c.car.currPos.z - pz) <= range &&
+        this.losClear(c.car.currPos.x, c.car.currPos.z, px, pz)
+      ) {
+        return true;
+      }
+    }
+    for (const c of this.footCops) {
+      if (Math.hypot(c.x - px, c.z - pz) <= range && this.losClear(c.x, c.z, px, pz)) return true;
+    }
+    return false;
+  }
+
   update(dt: number, ctx: PoliceContext, playerCar: CarPhysics | null): void {
     const p = config.police;
     this.strobeTime += dt;
+
+    // Sighting bookkeeping: pursuit uses the last seen position so the
+    // player can actually break away (specs/04 decay rule assumes this).
+    const seen = this.seesPlayer(ctx.playerX, ctx.playerZ);
+    if (seen || this.unseenFor === Infinity) {
+      this.lastKnown.x = ctx.playerX;
+      this.lastKnown.z = ctx.playerZ;
+      this.lastKnown.vx = ctx.playerVx;
+      this.lastKnown.vz = ctx.playerVz;
+      this.unseenFor = seen ? 0 : this.unseenFor;
+    }
+    if (!seen) this.unseenFor = this.unseenFor === Infinity ? 0 : this.unseenFor + dt;
 
     const wantCars = ctx.stars <= 0 ? 0 : p.carsPerStar[Math.min(ctx.stars, p.carsPerStar.length - 1)]!;
     const wantFoot = ctx.stars <= 0 ? 0 : ctx.playerInCar ? 0 : p.footPerStar[Math.min(ctx.stars, p.footPerStar.length - 1)]!;
 
     // At most one spawn ATTEMPT per kind per step — spawns can fail (no
     // valid ring point) and a while-loop would spin the frame forever.
-    if (this.cruisers.length < Math.min(wantCars, p.maxCars)) this.spawnCruiser(ctx);
+    // Reinforcements stop arriving once the player has been unseen a while.
+    const reinforce = this.unseenFor < p.searchSeconds;
+    if (reinforce && this.cruisers.length < Math.min(wantCars, p.maxCars)) this.spawnCruiser(ctx);
     while (this.cruisers.length > wantCars) this.removeCruiser(this.cruisers.length - 1);
-    if (this.footCops.length < Math.min(wantFoot, p.maxFoot)) this.spawnFootCop(ctx);
+    if (reinforce && this.footCops.length < Math.min(wantFoot, p.maxFoot)) this.spawnFootCop(ctx);
     while (this.footCops.length > wantFoot) this.removeFootCop(this.footCops.length - 1);
 
     // Cruisers drive.
@@ -129,7 +163,16 @@ export class PoliceSystem {
       }
       const controls =
         ctx.stars > 0
-          ? cruiser.driver.update(dt, cruiser.car, this.lanes, ctx.playerX, ctx.playerZ, ctx.playerVx, ctx.playerVz, ramming)
+          ? cruiser.driver.update(
+              dt,
+              cruiser.car,
+              this.lanes,
+              this.lastKnown.x,
+              this.lastKnown.z,
+              this.lastKnown.vx,
+              this.lastKnown.vz,
+              ramming,
+            )
           : IDLE_CONTROLS;
       cruiser.car.update(dt, controls);
       (cruiser.barRed.material as THREE.MeshLambertMaterial).emissiveIntensity = strobe ? 1.6 : 0.1;

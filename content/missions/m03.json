@@ -1,0 +1,66 @@
+{
+  "id": "m03",
+  "title": "The Impound",
+  "giver": {
+    "landmark": "garage"
+  },
+  "prereq": [
+    "m02"
+  ],
+  "rewardCash": 400,
+  "unlock": "bridge_norte",
+  "intro": [
+    {
+      "speaker": "Tito",
+      "line": "They towed the good cab, Rae. Impound lot, Puerto side of the docks."
+    },
+    {
+      "speaker": "Rae",
+      "line": "Then I'll go get what's ours."
+    },
+    {
+      "speaker": "Tito",
+      "line": "Quietly. Nobody sees, nobody pays."
+    }
+  ],
+  "steps": [
+    {
+      "type": "goto",
+      "target": {
+        "landmark": "impound",
+        "radius": 26
+      },
+      "objective": "Get to the impound lot"
+    },
+    {
+      "type": "pickup_vehicle",
+      "vehicle": "taxi_tito",
+      "target": {
+        "landmark": "impound",
+        "radius": 4
+      },
+      "objective": "Steal back the taxi",
+      "archetype": "taxi"
+    },
+    {
+      "type": "escape_heat",
+      "maxStars": 0,
+      "objective": "Lose the police",
+      "grantStars": 2
+    },
+    {
+      "type": "drive_to",
+      "target": {
+        "landmark": "garage"
+      },
+      "objective": "Bring the taxi home",
+      "vehicleRequired": "taxi_tito"
+    }
+  ],
+  "failConditions": [
+    {
+      "type": "carDestroyed",
+      "vehicle": "taxi_tito"
+    }
+  ]
+}

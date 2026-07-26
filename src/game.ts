@@ -21,6 +21,8 @@ import { Minimap } from './ui/minimap';
 import { Prompt } from './ui/prompt';
 import { PedSystem } from './npc/peds';
 import { HeatDirector } from './systems/heatDirector';
+import { CampaignDirector } from './systems/campaign';
+import { Hud } from './ui/hud';
 import { ScreenFx } from './ui/screenFx';
 import { disposeCarVisual, poseWheels, type CarVisual } from './vehicles/carFactory';
 import { validateCarCatalog } from './vehicles/carSpec';
@@ -63,7 +65,9 @@ export class Game {
   private readonly parkingSys: ParkingSystem | null = null;
   private readonly batches: CarBatches | null = null;
   readonly heatDirector: HeatDirector | null = null;
+  readonly campaign: CampaignDirector | null = null;
   private readonly screenFx: ScreenFx;
+  private readonly hud: Hud;
   /** Shared simulation clock (traffic light phases). */
   private simTime = 0;
 
@@ -106,6 +110,7 @@ export class Game {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.screenFx = new ScreenFx(document.body, canvas);
+    this.hud = new Hud(document.body);
 
     this.scene.background = new THREE.Color(config.render.clearColor);
 
@@ -161,12 +166,27 @@ export class Game {
         this.city.openBridge('puerto');
       }
       const carRng = this.rng.derive('starter-car');
+      // Park on the nearest lane, far enough from the garage giver marker
+      // that E is never ambiguous between "start mission" and "enter car".
+      const lane = this.city.data.lanes.nearestLane(spawn.x, spawn.z);
+      const carSpot = { x: spawn.x + 2.5, z: spawn.z + 9 };
+      let carYaw = 0.35;
+      if (lane) {
+        const p = { x: 0, z: 0 };
+        const t = Math.min(1, Math.max(0, lane.t + 14 / Math.max(1, lane.edge.length)));
+        this.city.data.lanes.laneCenterAt(lane.edge, t, p);
+        carSpot.x = p.x;
+        carSpot.z = p.z;
+        const a = this.city.data.lanes.nodes[lane.edge.from]!;
+        const b = this.city.data.lanes.nodes[lane.edge.to]!;
+        carYaw = Math.atan2(b.x - a.x, b.z - a.z);
+      }
       const { car, visual } = spawnCar(
         this.scene,
         this.physics,
         sedan,
-        { x: spawn.x + 1.2, y: config.world.plateY + 1.0, z: spawn.z - 5 },
-        0.35,
+        { x: carSpot.x, y: config.world.plateY + 1.0, z: carSpot.z },
+        carYaw,
         carRng.pick(sedan.palette),
       );
       this.cars.push(car);
@@ -246,6 +266,33 @@ export class Game {
         cars: this.cars,
         carVisuals: this.carVisuals,
       });
+
+      // M6: the campaign.
+      this.campaign = new CampaignDirector({
+        scene: this.scene,
+        world: this.physics,
+        bus: this.bus,
+        city: this.city,
+        lanes: this.city.data.lanes,
+        catalog,
+        rng: this.rng.derive('campaign'),
+        hud: this.hud,
+        prompt: this.prompt,
+        player: this.player,
+        driving: this.driving,
+        heat: this.heatDirector,
+        cars: this.cars,
+        carVisuals: this.carVisuals,
+        batches: this.batches,
+        landmarks: this.city.data.landmarks,
+        minimap: this.minimap,
+      });
+      const missionParam = new URLSearchParams(window.location.search).get('mission');
+      if (missionParam) {
+        // ?mission=mNN: flag every earlier mission done so the giver is live.
+        const n = Number(missionParam.replace(/^m/, ''));
+        for (let i = 1; i < n; i++) this.campaign.manager.flags[`m0${i}`] = 'done';
+      }
     }
 
     this.engineVoice = new EngineVoice(this.mixer);
@@ -341,6 +388,8 @@ export class Game {
     for (let i = 0; i < this.cars.length; i++) {
       const car = this.cars[i]!;
       if (car === this.driving.drivingCar) continue;
+      // Mission vehicles are never pruned — deleting one soft-locks the run.
+      if (this.campaign?.isMissionCar(car)) continue;
       const d = Math.hypot(car.currPos.x - this.player.currPos.x, car.currPos.z - this.player.currPos.z);
       if (d > farD) {
         farD = d;
@@ -362,7 +411,8 @@ export class Game {
     this.prompt.beginStep();
     this.pruneAbandonedCars(dt);
 
-    // Priority E-key interactions (spray shop, gun kiosk) claim first.
+    // Priority E-key interactions: mission givers/dialog, then shops.
+    this.campaign?.update(dt, this.input, this.simTime);
     this.heatDirector?.handlePriorityInteractions(this.input);
 
     if (!this.driving.isDriving) {
@@ -488,6 +538,20 @@ export class Game {
     this.stats.peds = this.pedsSys?.activeCount ?? 0;
     this.stats.police = this.heatDirector?.police.activeCount ?? 0;
     this.stats.heat = this.heatDirector?.heat.stars ?? 0;
+    this.stats.mission = this.campaign?.manager.activeDoc
+      ? `${this.campaign.manager.activeDoc.id}:${this.campaign.manager.stepIndex}`
+      : '-';
+    if (this.heatDirector) {
+      this.hud.setStats(
+        this.heatDirector.heat.stars,
+        this.heatDirector.wallet.money,
+        this.heatDirector.health.hp,
+        this.heatDirector.weapons.pistolOwned
+          ? this.heatDirector.weapons.magazine + this.heatDirector.weapons.ammo
+          : null,
+      );
+    }
+    this.hud.update(this.clock.frameMs / 1000);
     if (this.dayNight) this.stats.hour = this.dayNight.hour;
     this.overlay.update(this.stats, this.clock.frameMs);
 

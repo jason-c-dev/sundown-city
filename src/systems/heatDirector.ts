@@ -310,7 +310,7 @@ export class HeatDirector {
     this.policeCtx.playerCarSpeed = car?.speed ?? 0;
     this.policeCtx.playerFired = this.playerFired;
     this.police.update(dt, this.policeCtx, car);
-    this.heat.update(dt, this.police.hasSightOf(p.x, p.z) && this.losClearToAnyCop(p.x, p.z));
+    this.heat.update(dt, this.police.seesPlayer(p.x, p.z));
 
     // Siren follows the nearest cruiser.
     let nearest = Infinity;
@@ -326,23 +326,6 @@ export class HeatDirector {
       }
     }
     this.siren.update(dt, this.heat.stars > 0 && this.police.cruisers.length > 0, nearest, radial);
-  }
-
-  private losClearToAnyCop(px: number, pz: number): boolean {
-    for (const c of this.police.cruisers) {
-      if (
-        Math.hypot(c.car.currPos.x - px, c.car.currPos.z - pz) <= config.heat.copSightRange &&
-        this.losClear(c.car.currPos.x, c.car.currPos.z, px, pz)
-      ) {
-        return true;
-      }
-    }
-    for (const c of this.police.footCops) {
-      if (Math.hypot(c.x - px, c.z - pz) <= config.heat.copSightRange && this.losClear(c.x, c.z, px, pz)) {
-        return true;
-      }
-    }
-    return false;
   }
 
   private resolveAttack(): void {

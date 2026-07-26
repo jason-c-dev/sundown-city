@@ -1,0 +1,71 @@
+{
+  "id": "m06",
+  "title": "The Marlin's Debt",
+  "giver": {
+    "landmark": "garage"
+  },
+  "prereq": [
+    "m05"
+  ],
+  "rewardCash": 1500,
+  "intro": [
+    {
+      "speaker": "Tito",
+      "line": "The enforcer is collecting tonight. Armored sedan, container yards."
+    },
+    {
+      "speaker": "Rae",
+      "line": "Then tonight the debt collects him."
+    },
+    {
+      "speaker": "Tito",
+      "line": "After this there is no going back, Rae."
+    }
+  ],
+  "steps": [
+    {
+      "type": "chase_destroy",
+      "routeCar": "enforcer",
+      "objective": "Wreck the enforcer's sedan"
+    },
+    {
+      "type": "escape_heat",
+      "maxStars": 0,
+      "objective": "Shake the heat",
+      "grantStars": 3
+    },
+    {
+      "type": "drive_to",
+      "target": {
+        "landmark": "garage"
+      },
+      "objective": "Get back to the garage"
+    },
+    {
+      "type": "dialog",
+      "lines": [
+        {
+          "speaker": "Tito",
+          "line": "He tore up the paper himself. The garage is ours again."
+        },
+        {
+          "speaker": "Rae",
+          "line": "Ours. That word was worth coming home for."
+        }
+      ]
+    }
+  ],
+  "routeCars": [
+    {
+      "id": "enforcer",
+      "archetype": "sedan",
+      "start": {
+        "landmark": "crane"
+      },
+      "routeLength": 2200,
+      "speedMul": 0.75,
+      "color": "#2f2f36",
+      "hp": 3
+    }
+  ]
+}

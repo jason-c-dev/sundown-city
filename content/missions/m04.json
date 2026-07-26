@@ -1,0 +1,61 @@
+{
+  "id": "m04",
+  "title": "Beach Run",
+  "giver": {
+    "landmark": "motel"
+  },
+  "prereq": [
+    "m03"
+  ],
+  "rewardCash": 400,
+  "intro": [
+    {
+      "speaker": "Rae",
+      "line": "Marlin Club courier runs the beach strip every evening."
+    },
+    {
+      "speaker": "Tito",
+      "line": "Follow the money, mija. Not too close \u2014 these people notice."
+    }
+  ],
+  "steps": [
+    {
+      "type": "tail",
+      "routeCar": "courier",
+      "objective": "Tail the courier \u2014 stay 20-80m back"
+    },
+    {
+      "type": "goto",
+      "target": {
+        "landmark": "lighthouse",
+        "radius": 14
+      },
+      "objective": "Slip up to the lighthouse drop"
+    },
+    {
+      "type": "dialog",
+      "lines": [
+        {
+          "speaker": "Courier",
+          "line": "...gate codes change Friday. Boss says the race decides who runs the port lanes."
+        },
+        {
+          "speaker": "Rae",
+          "line": "A race. Now that I can win."
+        }
+      ]
+    }
+  ],
+  "routeCars": [
+    {
+      "id": "courier",
+      "archetype": "sedan",
+      "start": {
+        "landmark": "motel"
+      },
+      "routeLength": 700,
+      "speedMul": 0.8,
+      "color": "#2a2a32"
+    }
+  ]
+}

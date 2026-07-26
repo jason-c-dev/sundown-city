@@ -1,0 +1,68 @@
+{
+  "id": "m01",
+  "title": "Homecoming",
+  "giver": {
+    "landmark": "garage"
+  },
+  "prereq": [],
+  "rewardCash": 100,
+  "intro": [
+    {
+      "speaker": "Tito",
+      "line": "Rae! Look at you. Palm Springs of the south finally sent you home."
+    },
+    {
+      "speaker": "Rae",
+      "line": "Heard the Marlin Club's been squeezing you, Tito."
+    },
+    {
+      "speaker": "Tito",
+      "line": "We'll talk. First \u2014 the old cab is still at the ferry dock. Bring her home, yeah?"
+    }
+  ],
+  "steps": [
+    {
+      "type": "goto",
+      "target": {
+        "landmark": "ferry_dock"
+      },
+      "objective": "Walk to the ferry dock"
+    },
+    {
+      "type": "pickup_vehicle",
+      "vehicle": "taxi_tito",
+      "target": {
+        "landmark": "ferry_dock"
+      },
+      "objective": "Take the old cab",
+      "archetype": "taxi"
+    },
+    {
+      "type": "drive_to",
+      "target": {
+        "landmark": "garage"
+      },
+      "objective": "Drive the cab home",
+      "vehicleRequired": "taxi_tito"
+    },
+    {
+      "type": "dialog",
+      "lines": [
+        {
+          "speaker": "Tito",
+          "line": "She still runs! Okay, mija. Tomorrow we start earning."
+        },
+        {
+          "speaker": "Rae",
+          "line": "Tomorrow we start winning."
+        }
+      ]
+    }
+  ],
+  "failConditions": [
+    {
+      "type": "carDestroyed",
+      "vehicle": "taxi_tito"
+    }
+  ]
+}

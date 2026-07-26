@@ -85,6 +85,9 @@ export class Minimap {
     }
   }
 
+  /** Blips drawn over the crop: objectives, givers, tailed cars. */
+  readonly blips: { x: number; z: number; color: string }[] = [];
+
   /** Redraw the HUD crop. Call at render rate (cheap: one drawImage). */
   update(x: number, z: number, headingRad: number): void {
     const ctx = this.hudCtx;
@@ -106,6 +109,24 @@ export class Minimap {
     ctx.scale(scale, scale);
     ctx.translate(-px, -py);
     ctx.drawImage(this.world, 0, 0);
+
+    // Blips ride the rotated map so bearings read true; off-crop targets
+    // clamp to the rim so a 700 m objective still points the way.
+    for (const blip of this.blips) {
+      const [bx, by] = this.toPx(blip.x, blip.z);
+      const dx = bx - px;
+      const dy = by - py;
+      const maxR = (half - 10) / scale;
+      const dist = Math.hypot(dx, dy);
+      const k = dist > maxR ? maxR / dist : 1;
+      ctx.beginPath();
+      ctx.arc(px + dx * k, py + dy * k, 9 / scale, 0, Math.PI * 2);
+      ctx.fillStyle = blip.color;
+      ctx.fill();
+      ctx.lineWidth = 3 / scale;
+      ctx.strokeStyle = 'rgba(12,12,16,0.8)';
+      ctx.stroke();
+    }
     ctx.restore();
 
     // Player arrow (screen-space, always up).

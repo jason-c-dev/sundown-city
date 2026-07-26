@@ -139,10 +139,13 @@ describe('DrivingSystem', () => {
     expect(Math.abs(player.currPos.z - z0)).toBeGreaterThan(1);
   });
 
-  it('exit blocked on both sides shows timed feedback and stays in the car', () => {
-    // Wall boxes hugging both doors.
-    addStaticBox(2.5 - 1.6, 1, 0, 0.5, 2, 6);
-    addStaticBox(2.5 + 1.6, 1, 0, 0.5, 2, 6);
+  it('exit blocked on every side shows timed feedback and stays in the car', () => {
+    // Boxed in completely: both doors AND both bumpers (a player can now
+    // squeeze out front or back, so only a full box blocks the exit).
+    addStaticBox(2.5 - 1.6, 1, 0, 0.5, 2, 8);
+    addStaticBox(2.5 + 1.6, 1, 0, 0.5, 2, 8);
+    addStaticBox(2.5, 1, -3.2, 4, 2, 0.5);
+    addStaticBox(2.5, 1, 3.2, 4, 2, 0.5);
     input.handleKeyDown(key('KeyE'));
     step(1);
     input.handleKeyUp(key('KeyE'));

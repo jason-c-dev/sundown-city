@@ -40,13 +40,16 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   const moved = Math.hypot(after.x - before.x, after.z - before.z);
   expect(moved).toBeGreaterThan(0.8);
 
-  // --- M2: walk to the parked sedan, enter, drive, hood cam, exit. ---
-  // The walk above headed -Z; the car parks at (1.2, -, -5). Close the gap.
-  await page.keyboard.down('w');
-  await page.waitForTimeout(600);
-  await page.keyboard.up('w');
+  // --- M2: reach the parked sedan, enter, drive, hood cam, exit. ---
+  // Walk to the car's door rather than guessing a heading: the world is
+  // real now and the spawn faces the garage, not the street.
+  await page.evaluate(() => {
+    const car = window.__game!.cars[0]!;
+    window.__game!.player.teleport(car.currPos.x + 2.4, 3, car.currPos.z);
+  });
+  await page.waitForTimeout(500);
   await page.keyboard.press('e');
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(250);
   const entered = await page.evaluate(() => window.__game!.driving.isDriving);
   expect(entered).toBe(true);
 
@@ -70,6 +73,36 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   await page.waitForTimeout(300);
   const exited = await page.evaluate(() => !window.__game!.driving.isDriving);
   expect(exited).toBe(true);
+
+  // --- M6: the campaign is loaded, gated, and startable. ---
+  const campaign = await page.evaluate(() => {
+    const c = window.__game!.campaign!;
+    return {
+      missions: c.manager.missions.length,
+      available: c.manager.available().map((m) => m.id),
+      active: c.manager.active,
+    };
+  });
+  expect(campaign.missions).toBe(6);
+  expect(campaign.available).toEqual(['m01']); // prereq gating live
+  expect(campaign.active).toBe(false);
+
+  // Save/load round-trips through localStorage.
+  const saveOk = await page.evaluate(() => {
+    const c = window.__game!.campaign!;
+    const heat = window.__game!.heatDirector!;
+    heat.wallet.money = 777;
+    c.manager.flags['m01'] = 'done';
+    const wrote = c.save();
+    heat.wallet.money = 0;
+    delete c.manager.flags['m01'];
+    const read = c.load();
+    return { wrote, read, money: heat.wallet.money, flag: c.manager.flags['m01'] };
+  });
+  expect(saveOk.wrote).toBe(true);
+  expect(saveOk.read).toBe(true);
+  expect(saveOk.money).toBe(777);
+  expect(saveOk.flag).toBe('done');
 
   await page.screenshot({ path: 'screenshots/smoke-boot.png' });
 

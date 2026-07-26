@@ -55,7 +55,8 @@ export class ParkingSystem {
 
       const used = perArchetype.get(archetype) ?? 0;
       const batchSlot = batchSlotBase + used;
-      if (batchSlot >= config.traffic.batchCapacityPer) continue;
+      // Slots 70+ belong to mission route cars — never overlap them.
+      if (batchSlot >= config.traffic.parkingSlotLimit) continue;
       perArchetype.set(archetype, used + 1);
 
       const y = config.world.plateY + spec.body.height / 2 + 0.35;

@@ -62,13 +62,13 @@ Work top to bottom. **Gate rule: do not begin the next milestone until every box
 **Verify:** punch a witness (1 star, evade by hiding), carjack + gunshot to 3 stars, survive a 90 s pursuit, then lose them via the spray shop.
 
 ## M6: Missions
-- [ ] Mission DSL types + schema validation with readable content errors
-- [ ] All step types implemented and unit-tested; scripted route cars work
-- [ ] Manager: givers, intro letterbox dialog, objectives, blips + road-path arrow, fail/retry, rewards
-- [ ] Campaign m01-m06 authored per specs/06 and completable start to finish
-- [ ] Bridge unlocks fire from m03/m05 with toast; barriers gone
-- [ ] Save/load: mid-campaign save reloads with correct flags, money, position, bridges
-- [ ] Headless test completes the m01-m06 chain via faked events
+- [x] Mission DSL types + schema validation with readable content errors
+- [x] All step types implemented and unit-tested; scripted route cars work
+- [x] Manager: givers, intro letterbox dialog, objectives, blips + road-path arrow, fail/retry, rewards
+- [x] Campaign m01-m06 authored per specs/06 and completable start to finish
+- [x] Bridge unlocks fire from m03/m05 with toast; barriers gone
+- [x] Save/load: mid-campaign save reloads with correct flags, money, position, bridges
+- [x] Headless test completes the m01-m06 chain via faked events
 
 **Verify:** fresh save, play the entire campaign; force one failure per mission type and retry.
 

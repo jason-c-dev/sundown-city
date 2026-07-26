@@ -112,8 +112,12 @@ export const config = {
   traffic: {
     /** Active ambient car cap (specs/01 budget). */
     cap: 30,
-    /** Instanced slots per archetype (traffic + parked share batches). */
+    /**
+     * Instanced slots per archetype, partitioned: traffic 0-34, parked
+     * 35-69, mission route cars 70+.
+     */
     batchCapacityPer: 80,
+    parkingSlotLimit: 70,
     /** Follower dynamics (specs/03). */
     accel: 3.0,
     brake: 6.5,
@@ -209,6 +213,8 @@ export const config = {
     carBustRange: 6,
     /** Ram behavior at 3 stars: shorter close-range aim lead. */
     ramLeadSeconds: 0.4,
+    /** Unseen this long and reinforcements stop arriving (escape window). */
+    searchSeconds: 8,
   },
 
   playerCombat: {
@@ -363,6 +369,8 @@ export const config = {
     flipLift: 0.6,
     /** How long "no room to exit" feedback stays up. */
     blockedPromptSeconds: 1.2,
+    /** Boxed in on every side: second press climbs out over the roof. */
+    roofExitHeight: 1.6,
     /** Wheel layout: axle inset from the body ends, rim inset from the sides. */
     axleInset: 0.75,
     rimInset: 0.05,
