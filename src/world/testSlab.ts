@@ -2,13 +2,28 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { config } from '../config';
 import { GROUP_ALL, GROUP_STATIC, interactionGroups } from '../core/physicsGroups';
+import { CarPhysics } from '../vehicles/carPhysics';
+import { buildCarVisual, type CarVisual } from '../vehicles/carFactory';
+import type { CarCatalog } from '../vehicles/carSpec';
+import type { Rng } from '../core/rng';
+
+export interface TestSlabScene {
+  cars: CarPhysics[];
+  carVisuals: CarVisual[];
+}
 
 /**
- * M1 dev scene (config.scenes.testSlab): a lit slab with collision boxes, a
- * walkable ramp, and a too-steep ramp for slope-limit verification. Every
- * mesh gets a matching fixed cuboid collider. Replaced by real chunks at M3.
+ * Dev scene (config.scenes.testSlab): a lit slab with collision boxes, a
+ * walkable ramp, a too-steep ramp for slope-limit verification, and (M2) a
+ * parked sedan. Every mesh gets a matching fixed cuboid collider. Replaced
+ * by real chunks at M3.
  */
-export function buildTestSlab(scene: THREE.Scene, world: RAPIER.World): void {
+export function buildTestSlab(
+  scene: THREE.Scene,
+  world: RAPIER.World,
+  catalog: CarCatalog,
+  rng: Rng,
+): TestSlabScene {
   const s = config.scaffold;
 
   addBox(scene, world, 0, -0.5, 0, s.slabSize, 1, s.slabSize, s.slabColor);
@@ -19,6 +34,16 @@ export function buildTestSlab(scene: THREE.Scene, world: RAPIER.World): void {
 
   addRamp(scene, world, s.ramp, s.rampColor);
   addRamp(scene, world, s.steepRamp, s.rampColor);
+
+  const sedan = catalog['sedan'];
+  if (!sedan) throw new Error('content/cars.json: missing required "sedan" archetype');
+  const carRng = rng.derive('cars');
+  const [cx, cy, cz] = s.carSpawn;
+  const car = new CarPhysics(world, sedan, { x: cx, y: cy, z: cz }, s.carSpawnYawRad);
+  const visual = buildCarVisual(sedan, carRng.pick(sedan.palette));
+  scene.add(visual.root);
+
+  return { cars: [car], carVisuals: [visual] };
 }
 
 function addBox(

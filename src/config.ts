@@ -41,6 +41,20 @@ export const config = {
     shadowFar: 120,
   },
 
+  audio: {
+    /** Engine synth (specs/07): saw pair + noise through a lowpass. */
+    baseFreqHz: 52,
+    /** Frequency multiplier span across the rpm range. */
+    rpmFreqSpan: 2.6,
+    gearCount: 4,
+    /** Rpm floor at idle (fraction of the range). */
+    idleRpm: 0.18,
+    engineVolume: 0.34,
+    hornBaseHz: 392,
+    hornChordRatios: [1, 1.26],
+    hornVolume: 0.25,
+  },
+
   debug: {
     /** F3 overlay DOM refresh rate (Hz); stats sample every frame regardless. */
     overlayUpdateHz: 4,
@@ -68,6 +82,9 @@ export const config = {
     /** Too-steep ramp for verifying the slope limit blocks the climb. */
     steepRamp: { pos: [-14, 2.4, -2], size: [4, 0.5, 8], tiltDeg: 55 },
     playerSpawn: [0, 2, 0],
+    /** Parked sedan (M2), close enough that the smoke test can walk to it. */
+    carSpawn: [1.2, 1.2, -5],
+    carSpawnYawRad: 0.35,
   },
 
   player: {
@@ -93,6 +110,8 @@ export const config = {
     airControl: 2.0,
     /** Air control can redirect momentum but never push speed above max(takeoff, this floor). */
     airSpeedFloor: 0.8,
+    /** Ground friction while tumbling (per second) — skid, don't stop dead. */
+    tumbleGroundFriction: 2.5,
     turnRateRadPerSec: 10,
     terminalFallSpeed: 40,
     /** Stride cycle advance in radians per meter walked. */
@@ -103,6 +122,64 @@ export const config = {
     intensitySmoothRate: 10,
     /** Rae: teal jacket, dark jeans — readable at distance (specs/05). */
     colors: { skin: 0xc98f68, top: 0x1f8a8c, bottom: 0x2b2f45 },
+  },
+
+  vehicle: {
+    /**
+     * Max suspension force = static per-wheel load x this. Rapier's default
+     * cap (6000 N) sits exactly at a 1200 kg car's static load under 19.6
+     * gravity — zero headroom, so landings bottom out and wedge the chassis.
+     */
+    suspensionForceHeadroom: 4,
+    /** Steering wheel slew rate toward the target lock (rad/s). */
+    steerRateRadPerSec: 5.0,
+    /** Below this forward speed, the brake key becomes reverse. */
+    reverseBelowSpeed: 0.6,
+    /** Handbrake also applies this brake torque to the rear wheels. */
+    handbrakeBrakeForce: 9,
+    /** Reverse cuts out at this speed — no unbounded backward acceleration. */
+    reverseTopSpeed: 8,
+    /** Enter radius from the door point (specs/03). */
+    enterRadius: 2.5,
+    /** Exit above this speed tumbles the player (specs/03). */
+    tumbleExitSpeed: 8,
+    /** Seconds of control lockout while tumbling from a moving exit. */
+    tumbleLockout: 0.9,
+    /** Fraction of car velocity the tumbling player inherits. */
+    tumbleVelInherit: 0.85,
+    /** Side clearance needed to open a door (capsule radius + margin). */
+    exitClearance: 0.55,
+    /** Height above the car center the player appears at when exiting. */
+    exitDropHeight: 0.4,
+    /** Upside-down + slow for this long arms flip recovery (specs/03). */
+    flipArmSeconds: 2,
+    /** Hold E this long to right the car. */
+    flipHoldSeconds: 0.5,
+    /** Extra height dropped onto the car when flipping it upright. */
+    flipLift: 0.6,
+    /** How long "no room to exit" feedback stays up. */
+    blockedPromptSeconds: 1.2,
+    /** Wheel layout: axle inset from the body ends, rim inset from the sides. */
+    axleInset: 0.75,
+    rimInset: 0.05,
+  },
+
+  chaseCam: {
+    /** Spring arm (specs/03): 5.5 m back, 2.0 m up. */
+    back: 5.5,
+    up: 2.0,
+    /** Position smoothing rate (~8 Hz). */
+    smoothingHz: 8,
+    /** Look-ahead in seconds of car velocity. */
+    lookAheadSeconds: 0.25,
+    fovDeg: 62,
+    fovAtTopSpeedDeg: 68,
+    /** Hood cam: just above the cabin roof, over the windshield. */
+    hoodUp: 1.05,
+    hoodForward: 0.3,
+    collisionRadius: 0.22,
+    collisionPad: 0.06,
+    minBoom: 0.5,
   },
 
   cameraOnFoot: {

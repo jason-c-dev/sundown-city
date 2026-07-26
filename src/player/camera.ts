@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { config } from '../config';
-import { CAST_HIT_STATIC_ONLY } from '../core/physicsGroups';
+import { castSphereStatic } from '../core/physicsQueries';
 import type { Input } from '../core/input';
 
 const DEG = Math.PI / 180;
@@ -25,7 +25,6 @@ export class OrbitShoulderCamera {
   private readonly _lerpPos = new THREE.Vector3();
   private readonly _lerpTarget = new THREE.Vector3();
   private readonly ball: RAPIER.Ball;
-  private readonly identityRot = { x: 0, y: 0, z: 0, w: 1 };
   private readonly _dir = { x: 0, y: 0, z: 0 };
   private readonly _anchor = { x: 0, y: 0, z: 0 };
   private initialized = false;
@@ -98,29 +97,17 @@ export class OrbitShoulderCamera {
     }
   }
 
-  /**
-   * Sphere-cast against static geometry only (peds/vehicles must never pop
-   * the boom); returns the hit toi or null.
-   */
   private castStatic(
     origin: { x: number; y: number; z: number },
     dir: { x: number; y: number; z: number },
     maxToi: number,
   ): number | null {
-    const hit = this.world.castShape(
-      origin,
-      this.identityRot,
-      dir,
-      this.ball,
-      0,
-      maxToi,
-      true,
-      undefined,
-      CAST_HIT_STATIC_ONLY,
-      undefined,
-      this.excludeBody,
-    );
-    return hit ? hit.time_of_impact : null;
+    return castSphereStatic(this.world, this.ball, origin, dir, maxToi, this.excludeBody);
+  }
+
+  /** Snap buffers on the next update (exiting a car, respawns). */
+  reset(): void {
+    this.initialized = false;
   }
 
   /** Apply the interpolated transform to the render camera. */
@@ -129,5 +116,10 @@ export class OrbitShoulderCamera {
     this._lerpTarget.lerpVectors(this.prevTarget, this.currTarget, alpha);
     camera.position.copy(this._lerpPos);
     camera.lookAt(this._lerpTarget);
+    // The chase cam widens FOV with speed; restore the on-foot base here.
+    if (Math.abs(camera.fov - config.render.fovDeg) > 0.05) {
+      camera.fov = config.render.fovDeg;
+      camera.updateProjectionMatrix();
+    }
   }
 }

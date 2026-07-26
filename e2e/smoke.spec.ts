@@ -40,6 +40,37 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   const moved = Math.hypot(after.x - before.x, after.z - before.z);
   expect(moved).toBeGreaterThan(0.8);
 
+  // --- M2: walk to the parked sedan, enter, drive, hood cam, exit. ---
+  // The walk above headed -Z; the car parks at (1.2, -, -5). Close the gap.
+  await page.keyboard.down('w');
+  await page.waitForTimeout(600);
+  await page.keyboard.up('w');
+  await page.keyboard.press('e');
+  await page.waitForTimeout(200);
+  const entered = await page.evaluate(() => window.__game!.driving.isDriving);
+  expect(entered).toBe(true);
+
+  await page.keyboard.down('w');
+  await page.waitForTimeout(1200);
+  const speed = await page.evaluate(() => window.__game!.driving.drivingCar?.speed ?? 0);
+  expect(speed).toBeGreaterThan(4);
+  await page.screenshot({ path: 'screenshots/smoke-driving.png' });
+  await page.keyboard.up('w');
+
+  await page.keyboard.press('c'); // hood cam
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'screenshots/smoke-hoodcam.png' });
+  await page.keyboard.press('c');
+
+  // Roll off the speed, then exit cleanly.
+  await page.keyboard.down('s');
+  await page.waitForTimeout(900);
+  await page.keyboard.up('s');
+  await page.keyboard.press('e');
+  await page.waitForTimeout(300);
+  const exited = await page.evaluate(() => !window.__game!.driving.isDriving);
+  expect(exited).toBe(true);
+
   await page.screenshot({ path: 'screenshots/smoke-boot.png' });
 
   await page.keyboard.press('F3');

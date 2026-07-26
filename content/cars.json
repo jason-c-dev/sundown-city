@@ -1,0 +1,33 @@
+{
+  "sedan": {
+    "mass": 1200,
+    "engineForceCurve": [
+      [0, 7200],
+      [15, 6200],
+      [30, 0]
+    ],
+    "brakeForce": 32,
+    "reverseForce": 4200,
+    "maxSteerDeg": 32,
+    "steerAtTopSpeedDeg": 8,
+    "suspensionRestLength": 0.35,
+    "suspensionStiffness": 26,
+    "suspensionCompression": 2.4,
+    "suspensionRelaxation": 3.6,
+    "frictionSlip": 10.5,
+    "handbrakeRearFrictionMul": 0.25,
+    "topSpeed": 30,
+    "body": {
+      "length": 4.4,
+      "width": 1.85,
+      "height": 0.75,
+      "cabinLength": 2.1,
+      "cabinHeight": 0.5,
+      "groundClearance": 0.35
+    },
+    "wheel": { "radius": 0.34, "width": 0.24 },
+    "doorOffsetRight": 1.15,
+    "palette": ["#c23b2e", "#2e6f9e", "#d9a13b", "#4c4f56", "#7a3b8f"],
+    "hornPitch": 1.0
+  }
+}

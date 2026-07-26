@@ -228,6 +228,20 @@ describe('PlayerController', () => {
     expect(framesToLand).toBeLessThan(60);
   });
 
+  it('launchTumble locks control until the timer expires', () => {
+    const player = new PlayerController(world, { x: 0, y: 1, z: 0 });
+    const input = new Input();
+    step(player, input, 60);
+    player.launchTumble({ x: 0, y: 0, z: -10 }, 0.5);
+    input.handleKeyDown(key('KeyD')); // try to steer during the tumble
+    step(player, input, 20); // 0.33 s — still locked
+    const xDuringLock = player.currPos.x;
+    expect(Math.abs(xDuringLock)).toBeLessThan(0.2); // input had no effect
+    expect(player.currPos.z).toBeLessThan(-2); // momentum carried us
+    step(player, input, 60); // lockout over, D now steers
+    expect(player.currPos.x).toBeGreaterThan(xDuringLock + 0.5);
+  });
+
   it('turns toward movement at a capped rate', () => {
     const player = new PlayerController(world, { x: 0, y: 1, z: 0 });
     const input = new Input();

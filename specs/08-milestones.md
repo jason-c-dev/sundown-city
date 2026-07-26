@@ -22,11 +22,11 @@ Work top to bottom. **Gate rule: do not begin the next milestone until every box
 **Verify:** run around the slab, jump onto a box, camera never clips through geometry.
 
 ## M2: First car
-- [ ] Sedan archetype loaded from `content/cars.json`; procedural mesh from `carFactory`
-- [ ] Raycast vehicle drives on the slab; meets the M2 feel targets in specs/03
-- [ ] Enter/exit with E including clearance check and moving-exit tumble
-- [ ] Chase cam + hood cam toggle; horn; flip recovery
-- [ ] Engine audio pitch tracks speed (first audio milestone)
+- [x] Sedan archetype loaded from `content/cars.json`; procedural mesh from `carFactory`
+- [x] Raycast vehicle drives on the slab; meets the M2 feel targets in specs/03
+- [x] Enter/exit with E including clearance check and moving-exit tumble
+- [x] Chase cam + hood cam toggle; horn; flip recovery
+- [x] Engine audio pitch tracks speed (first audio milestone)
 
 **Verify:** drive figure-eights, handbrake a 90 degree slide at ~15 m/s, exit at speed, flip and recover.
 

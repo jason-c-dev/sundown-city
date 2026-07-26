@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import carsJson from '../content/cars.json';
+import { EngineVoice } from './audio/engine';
+import { Mixer } from './audio/mixer';
+import { Sfx } from './audio/sfx';
 import { config } from './config';
 import { EventBus } from './core/events';
 import { Input } from './core/input';
@@ -8,13 +12,19 @@ import { Rng, resolveSeed } from './core/rng';
 import { GameClock } from './core/time';
 import { animateWalk, buildHumanoidRig, type HumanoidRig } from './npc/rig';
 import { OrbitShoulderCamera } from './player/camera';
+import { ChaseCamera } from './player/chaseCam';
 import { PlayerController } from './player/controller';
+import { DrivingSystem } from './player/driving';
 import { DebugOverlay, makeEmptyStats } from './ui/debugOverlay';
 import { showFatal } from './ui/fatal';
+import { Prompt } from './ui/prompt';
+import { poseWheels, type CarVisual } from './vehicles/carFactory';
+import { validateCarCatalog } from './vehicles/carSpec';
+import { IDLE_CONTROLS, type CarPhysics } from './vehicles/carPhysics';
 import { buildTestSlab } from './world/testSlab';
 
 /**
- * Root game object: owns the loop, renderer, physics world, and core services.
+ * Root game object: owns the loop, renderer, physics world, and systems.
  * Fixed update order (specs/01): input -> player -> vehicles(player car) ->
  * traffic -> peds -> police/heat -> missions -> physics step -> cameras ->
  * audio -> HUD state. Render happens after, interpolated by clock.alpha.
@@ -33,13 +43,25 @@ export class Game {
   readonly physics: RAPIER.World;
 
   readonly player: PlayerController;
+  readonly driving: DrivingSystem;
+  readonly cars: readonly CarPhysics[];
+  private readonly carVisuals: readonly CarVisual[];
   private readonly playerRig: HumanoidRig;
   private readonly camRig: OrbitShoulderCamera;
+  private readonly chaseCam: ChaseCamera;
+  private readonly prompt: Prompt;
+
+  private readonly mixer = new Mixer();
+  private readonly engineVoice: EngineVoice;
+  private readonly sfxBank: Sfx;
 
   readonly stats = makeEmptyStats();
   private readonly overlay: DebugOverlay;
 
   private readonly _feet = new THREE.Vector3();
+  private readonly _qa = new THREE.Quaternion();
+  private readonly _qb = new THREE.Quaternion();
+  private readonly _mouseScratch = { x: 0, y: 0 };
   private rafId = 0;
   private lastFrameTime = 0;
   private readyFired = false;
@@ -89,24 +111,45 @@ export class Game {
     this.physics = new RAPIER.World({ x: 0, y: config.physics.gravityY, z: 0 });
     this.physics.timestep = this.clock.stepSeconds;
 
-    if (config.scenes.testSlab) buildTestSlab(this.scene, this.physics);
+    const catalog = validateCarCatalog(carsJson as unknown);
+    const slab = config.scenes.testSlab
+      ? buildTestSlab(this.scene, this.physics, catalog, this.rng)
+      : { cars: [], carVisuals: [] };
+    this.cars = slab.cars;
+    this.carVisuals = slab.carVisuals;
 
     const [sx, sy, sz] = config.scaffold.playerSpawn;
     this.player = new PlayerController(this.physics, { x: sx, y: sy, z: sz });
     this.playerRig = buildHumanoidRig(config.player.colors);
     this.scene.add(this.playerRig.root);
+
     this.camRig = new OrbitShoulderCamera(this.physics, this.player.body);
-    // Seed the camera buffers now: the first rendered frame may precede the
-    // first fixed step, and it must not render from an uninitialized origin.
+    this.chaseCam = new ChaseCamera(this.physics);
+    // Seed the camera buffers: the first rendered frame may precede the
+    // first fixed step and must not render from an uninitialized origin.
     this.feetOf(this.player.currPos, this._feet);
     this.camRig.update(this.input, this._feet);
+
+    this.driving = new DrivingSystem(this.physics, this.bus);
+    this.prompt = new Prompt(document.body);
+
+    this.engineVoice = new EngineVoice(this.mixer);
+    this.sfxBank = new Sfx(this.mixer);
+    this.mixer.attachAutoUnlock(window);
+
+    this.bus.on('PLAYER_ENTERED_CAR', () => this.chaseCam.reset());
+    this.bus.on('PLAYER_EXITED_CAR', () => {
+      this.camRig.reset();
+      // Continue looking the way the car pointed.
+      this.camRig.yaw = this.player.currYaw + Math.PI;
+    });
 
     this.overlay = new DebugOverlay(document.body);
     this.input.attach(window);
 
     canvas.addEventListener('click', () => {
       try {
-        // Chrome returns a promise here despite the void typing; a rejection
+        // Chrome returns a promise despite the void typing; a rejection
         // (esc'd lock, sandboxed frame) must not surface as a console error.
         const p = canvas.requestPointerLock() as unknown as Promise<void> | undefined;
         p?.catch?.(() => {});
@@ -126,6 +169,7 @@ export class Game {
 
   stop(): void {
     cancelAnimationFrame(this.rafId);
+    this.mixer.suspend();
     this.input.detach(window);
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onVisibility);
@@ -160,27 +204,78 @@ export class Game {
   };
 
   private readonly fixedUpdate = (dt: number): void => {
-    // Spec update order: input -> player -> (vehicles/traffic/peds/police/
-    // missions as milestones land) -> physics -> cameras.
-    this.player.update(dt, this.input, this.camRig.yaw);
+    // Spec update order: input -> player -> vehicles -> ... -> physics ->
+    // cameras -> audio.
+    if (!this.driving.isDriving) {
+      this.player.update(dt, this.input, this.camRig.yaw);
+    }
+    // Snapshot BEFORE driving.update: every car must be stepped exactly once
+    // per fixed step, including the enter frame (driving.update won't step a
+    // car it only just took ownership of) and the exit frame (it already
+    // stepped the car it just released).
+    const steppedByDriving = this.driving.drivingCar;
+    this.driving.update(dt, this.input, this.player, this.cars, this.prompt);
+    if (this.driving.isDriving && this.input.pressed('cameraToggle')) this.chaseCam.toggle();
+
+    // Idle cars still simulate — see IDLE_CONTROLS.
+    for (const car of this.cars) {
+      if (car !== steppedByDriving) car.update(dt, IDLE_CONTROLS);
+    }
+
     this.physics.step();
 
-    this.feetOf(this.player.currPos, this._feet);
-    this.camRig.update(this.input, this._feet);
+    const car = this.driving.drivingCar;
+    if (car) {
+      this.chaseCam.update(car, dt);
+      // The orbit camera is parked while driving; discard mouse deltas so
+      // hundreds of pixels of accumulated look don't fire on exit.
+      this.input.consumeMouseDelta(this._mouseScratch);
+    } else {
+      this.feetOf(this.player.currPos, this._feet);
+      this.camRig.update(this.input, this._feet);
+    }
+
+    this.engineVoice.update(
+      dt,
+      car?.speed ?? 0,
+      car?.spec.topSpeed ?? 30,
+      car !== null && this.input.down('moveForward'),
+      car !== null,
+    );
+    this.sfxBank.setHorn(car !== null && this.input.down('horn'), car?.spec.hornPitch ?? 1);
 
     // Edge state is consumed at fixed-step granularity — see core/input.ts.
     this.input.endStep();
   };
 
   private render(alpha: number): void {
-    // Player rig follows the interpolated capsule, origin at the feet.
-    this._feet.lerpVectors(this.player.prevPos, this.player.currPos, alpha);
-    this._feet.y -= PlayerController.centerToFeet;
-    this.playerRig.root.position.copy(this._feet);
-    this.playerRig.root.rotation.y = lerpAngle(this.player.prevYaw, this.player.currYaw, alpha);
-    animateWalk(this.playerRig, this.player.walkPhase, this.player.moveIntensity);
+    const drivingNow = this.driving.isDriving;
+    this.playerRig.root.visible = !drivingNow;
+    if (!drivingNow) {
+      this._feet.lerpVectors(this.player.prevPos, this.player.currPos, alpha);
+      this._feet.y -= PlayerController.centerToFeet;
+      this.playerRig.root.position.copy(this._feet);
+      this.playerRig.root.rotation.y = lerpAngle(this.player.prevYaw, this.player.currYaw, alpha);
+      animateWalk(this.playerRig, this.player.walkPhase, this.player.moveIntensity);
+    }
 
-    this.camRig.apply(this.camera, alpha);
+    for (let i = 0; i < this.cars.length; i++) {
+      const car = this.cars[i];
+      const visual = this.carVisuals[i];
+      if (!car || !visual) continue;
+      visual.root.position.set(
+        car.prevPos.x + (car.currPos.x - car.prevPos.x) * alpha,
+        car.prevPos.y + (car.currPos.y - car.prevPos.y) * alpha,
+        car.prevPos.z + (car.currPos.z - car.prevPos.z) * alpha,
+      );
+      this._qa.set(car.prevRot.x, car.prevRot.y, car.prevRot.z, car.prevRot.w);
+      this._qb.set(car.currRot.x, car.currRot.y, car.currRot.z, car.currRot.w);
+      visual.root.quaternion.slerpQuaternions(this._qa, this._qb, alpha);
+      poseWheels(visual, car);
+    }
+
+    if (drivingNow) this.chaseCam.apply(this.camera, alpha);
+    else this.camRig.apply(this.camera, alpha);
 
     this.renderer.render(this.scene, this.camera);
 
@@ -214,6 +309,11 @@ export class Game {
 
   private readonly onVisibility = (): void => {
     this.clock.paused = document.hidden;
-    if (!document.hidden) this.lastFrameTime = performance.now();
+    if (document.hidden) {
+      this.mixer.suspend();
+    } else {
+      this.lastFrameTime = performance.now();
+      this.mixer.unlock();
+    }
   };
 }

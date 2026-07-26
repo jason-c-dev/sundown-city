@@ -17,3 +17,9 @@ export function interactionGroups(membership: number, filter: number): number {
 
 /** Query mask for casts that must only see the static world (e.g. cameras). */
 export const CAST_HIT_STATIC_ONLY = interactionGroups(GROUP_ALL, GROUP_STATIC);
+
+/** Query mask for physical-clearance casts (door exits): anything solid. */
+export const CAST_HIT_SOLID = interactionGroups(
+  GROUP_ALL,
+  GROUP_STATIC | GROUP_VEHICLE | GROUP_PED,
+);

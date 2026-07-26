@@ -32,6 +32,8 @@ export class PlayerController {
   private readonly horizVel = new THREE.Vector3();
   private readonly _desired = new THREE.Vector3();
   private readonly _move = new THREE.Vector3();
+  /** While > 0, movement input is ignored (moving-exit tumble). */
+  private controlLock = 0;
 
   /** Feet sit this far below the capsule center. */
   static readonly centerToFeet = config.player.capsuleHalfHeight + config.player.capsuleRadius;
@@ -62,8 +64,10 @@ export class PlayerController {
   update(dt: number, input: Input, cameraYaw: number): void {
     const p = config.player;
 
-    const ix = (input.down('moveRight') ? 1 : 0) - (input.down('moveLeft') ? 1 : 0);
-    const iz = (input.down('moveBack') ? 1 : 0) - (input.down('moveForward') ? 1 : 0);
+    const locked = this.controlLock > 0;
+    if (locked) this.controlLock -= dt;
+    const ix = locked ? 0 : (input.down('moveRight') ? 1 : 0) - (input.down('moveLeft') ? 1 : 0);
+    const iz = locked ? 0 : (input.down('moveBack') ? 1 : 0) - (input.down('moveForward') ? 1 : 0);
     const hasInput = ix !== 0 || iz !== 0;
 
     // Rotate stick space by camera yaw; camera forward is -Z at yaw 0.
@@ -76,11 +80,16 @@ export class PlayerController {
     // Jump BEFORE ground movement is applied: takeoff velocity is what you
     // actually had, not what this frame's keys command (a standing W+Space
     // must not launch at sprint speed).
-    if (this.grounded && input.pressed('jump')) {
+    if (this.grounded && !locked && input.pressed('jump')) {
       this.velY = p.jumpSpeed;
       this.grounded = false;
     }
-    if (this.grounded) {
+    if (this.grounded && locked) {
+      // Tumbling along the ground: skid out with friction, don't stop dead.
+      const friction = Math.min(1, p.tumbleGroundFriction * dt);
+      this.horizVel.x -= this.horizVel.x * friction;
+      this.horizVel.z -= this.horizVel.z * friction;
+    } else if (this.grounded) {
       this.horizVel.set(this._desired.x * speed, 0, this._desired.z * speed);
     } else if (hasInput) {
       // Air control redirects momentum but never adds energy: post-blend speed
@@ -137,5 +146,44 @@ export class PlayerController {
       achievedSpeed > p.intensityThreshold ? Math.min(1, achievedSpeed / p.sprintSpeed) : 0;
     this.moveIntensity +=
       (targetIntensity - this.moveIntensity) * Math.min(1, p.intensitySmoothRate * dt);
+  }
+
+  /** Hard reposition (exiting a car, respawns). Clears ALL motion state. */
+  teleport(x: number, y: number, z: number): void {
+    this.currPos.set(x, y, z);
+    this.prevPos.copy(this.currPos);
+    this.body.setTranslation(this.currPos, true);
+    this.velY = 0;
+    this.horizVel.set(0, 0, 0);
+    this.grounded = false;
+    this.controlLock = 0;
+  }
+
+  /** Follow the car while driving (collider disabled, cameras/systems query us). */
+  syncTo(pos: { x: number; y: number; z: number }): void {
+    this.prevPos.copy(this.currPos);
+    this.currPos.set(pos.x, pos.y, pos.z);
+    this.body.setTranslation(this.currPos, false);
+  }
+
+  /** Moving exit (specs/03): inherit velocity, lose control briefly. */
+  launchTumble(vel: { x: number; y: number; z: number }, lockoutSeconds: number): void {
+    this.horizVel.set(vel.x, 0, vel.z);
+    this.velY = Math.max(0, vel.y) + 1.5;
+    this.grounded = false;
+    this.controlLock = lockoutSeconds;
+  }
+
+  /**
+   * Ghost mode while driving: the capsule must not collide with anything
+   * (the car would climb its own driver). Group filtering is used because
+   * rapier 0.19 keeps feeding existing contact pairs from a merely
+   * setEnabled(false) collider on a kinematic body.
+   */
+  setGhost(ghost: boolean): void {
+    this.collider.setEnabled(!ghost);
+    this.collider.setCollisionGroups(
+      ghost ? interactionGroups(GROUP_PLAYER, 0) : interactionGroups(GROUP_PLAYER, GROUP_ALL),
+    );
   }
 }
