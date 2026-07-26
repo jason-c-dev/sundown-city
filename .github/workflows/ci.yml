@@ -23,15 +23,14 @@ jobs:
             echo "Spec phase: no package.json yet, skipping checks."
           fi
 
+      # Version comes from the packageManager field in package.json.
       - uses: pnpm/action-setup@v4
         if: steps.detect.outputs.exists == 'true'
-        with:
-          version: 9
 
       - uses: actions/setup-node@v4
         if: steps.detect.outputs.exists == 'true'
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
 
       - name: Install
@@ -45,6 +44,10 @@ jobs:
       - name: Unit tests
         if: steps.detect.outputs.exists == 'true'
         run: pnpm test
+
+      - name: Build
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm build
 
       - name: Install Playwright chromium
         if: steps.detect.outputs.exists == 'true'

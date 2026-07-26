@@ -3,12 +3,12 @@
 Work top to bottom. **Gate rule: do not begin the next milestone until every box below is checked, `pnpm typecheck && pnpm test && pnpm e2e:smoke` are green, and the milestone is committed.** Check boxes by editing this file. Log spec deviations in `DECISIONS.md`.
 
 ## M0: Scaffold
-- [ ] Vite + TypeScript strict + Three.js + Rapier boot; a lit ground plane and one spinning cube render
-- [ ] Fixed-timestep loop with render interpolation; pause on tab hidden
-- [ ] `core/`: EventBus, rng (seeded, `?seed=` works), pool, input map, save stub
-- [ ] F3 debug overlay shows fps, frame ms, draw calls, entity counts (zeros ok)
-- [ ] `pnpm typecheck`, `pnpm test` (rng + events tests), `pnpm e2e:smoke` all green; smoke screenshot shows the cube
-- [ ] `DECISIONS.md` created
+- [x] Vite + TypeScript strict + Three.js + Rapier boot; a lit ground plane and one spinning cube render
+- [x] Fixed-timestep loop with render interpolation; pause on tab hidden
+- [x] `core/`: EventBus, rng (seeded, `?seed=` works), pool, input map, save stub
+- [x] F3 debug overlay shows fps, frame ms, draw calls, entity counts (zeros ok)
+- [x] `pnpm typecheck`, `pnpm test` (rng + events tests), `pnpm e2e:smoke` all green; smoke screenshot shows the cube
+- [x] `DECISIONS.md` created
 
 **Verify:** open dev server, see cube at 60 fps, F3 toggles, no console errors.
 

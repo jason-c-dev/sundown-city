@@ -3,7 +3,7 @@ node_modules/
 dist/
 
 # test + verification artifacts (smoke output; README screenshots live in docs/screenshots)
-screenshots/
+/screenshots/
 playwright-report/
 test-results/
 

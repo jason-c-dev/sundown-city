@@ -33,9 +33,11 @@ You play **Rae Solano**, back home to save your uncle Tito's taxi garage from th
 
 > The gallery fills in as milestones complete: one screenshot per milestone lands in [`docs/screenshots/`](docs/screenshots/) at each gate.
 
-<!-- Uncomment as milestones land:
 | | |
 |---|---|
+| ![M0 scaffold](docs/screenshots/m0-scaffold.png) | |
+
+<!-- Uncomment as milestones land:
 | ![M2 first car](docs/screenshots/m2-first-car.png) | ![M3 world](docs/screenshots/m3-world.png) |
 | ![M4 living streets](docs/screenshots/m4-living-streets.png) | ![M5 pursuit](docs/screenshots/m5-pursuit.png) |
 -->
@@ -110,7 +112,7 @@ Checks: `pnpm typecheck`, `pnpm test`, `pnpm e2e:smoke`.
 
 | Milestone | Scope | Status |
 |---|---|---|
-| M0 | Scaffold, loop, debug overlay, smoke harness | ⬜ |
+| M0 | Scaffold, loop, debug overlay, smoke harness | ✅ |
 | M1 | On-foot player, camera, collisions | ⬜ |
 | M2 | First drivable car, enter/exit, chase cam | ⬜ |
 | M3 | Three-island world gen, streaming, minimap, day/night | ⬜ |
