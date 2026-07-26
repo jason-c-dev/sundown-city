@@ -19,10 +19,16 @@ import { DebugOverlay, makeEmptyStats } from './ui/debugOverlay';
 import { showFatal } from './ui/fatal';
 import { Minimap } from './ui/minimap';
 import { Prompt } from './ui/prompt';
+import { PedSystem } from './npc/peds';
 import { poseWheels, type CarVisual } from './vehicles/carFactory';
 import { validateCarCatalog } from './vehicles/carSpec';
 import { IDLE_CONTROLS, type CarPhysics } from './vehicles/carPhysics';
+import { ParkingSystem } from './vehicles/parking';
 import { spawnCar } from './vehicles/spawn';
+import { TrafficSystem } from './vehicles/traffic';
+import { CarBatches } from './vehicles/trafficRender';
+import { loadSpawnTables } from './world/gen/spawnTables';
+import { lightStateFor } from './world/laneGraph';
 import { bridgesForcedOpen, CityScene } from './world/cityScene';
 import { spawnPoint } from './world/gen/landmarks';
 import { DayNight, resolveStartHour } from './world/sky';
@@ -50,6 +56,12 @@ export class Game {
   readonly city: CityScene | null = null;
   readonly dayNight: DayNight | null = null;
   private readonly minimap: Minimap | null = null;
+  readonly traffic: TrafficSystem | null = null;
+  readonly pedsSys: PedSystem | null = null;
+  private readonly parkingSys: ParkingSystem | null = null;
+  private readonly batches: CarBatches | null = null;
+  /** Shared simulation clock (traffic light phases). */
+  private simTime = 0;
 
   readonly player: PlayerController;
   readonly driving: DrivingSystem;
@@ -153,6 +165,38 @@ export class Game {
       );
       this.cars.push(car);
       this.carVisuals.push(visual);
+
+      // M4: living streets.
+      const tables = loadSpawnTables();
+      this.batches = new CarBatches(this.scene, catalog, config.traffic.batchCapacityPer);
+      this.traffic = new TrafficSystem(
+        this.physics,
+        this.city.data.lanes,
+        tables,
+        catalog,
+        this.rng.derive('traffic'),
+        this.bus,
+        35,
+      );
+      this.pedsSys = new PedSystem(
+        this.scene,
+        this.physics,
+        this.city.data.sidewalks,
+        tables,
+        this.rng.derive('peds'),
+        this.bus,
+      );
+      this.parkingSys = new ParkingSystem(
+        this.physics,
+        this.city.data.parkedSlots,
+        tables,
+        catalog,
+        this.rng,
+        this.batches,
+        35,
+      );
+      this.traffic.onHonk = (pitch) => this.sfxBank.playHornBurst(pitch);
+      this.traffic.onDriverFlee = (x, z, tx, tz) => this.pedsSys?.spawnFleeing(x, z, tx, tz);
     } else {
       const slab = buildTestSlab(this.scene, this.physics, catalog, this.rng);
       this.cars.push(...slab.cars);
@@ -246,9 +290,37 @@ export class Game {
     }
   };
 
+  private carPruneTimer = 0;
+
+  /** Live vehicles are precious: keep at most 3, pruning far abandoned ones. */
+  private pruneAbandonedCars(dt: number): void {
+    this.carPruneTimer -= dt;
+    if (this.carPruneTimer > 0 || this.cars.length <= 3) return;
+    this.carPruneTimer = 2;
+    let farIdx = -1;
+    let farD = 200; // only prune beyond 200 m
+    for (let i = 0; i < this.cars.length; i++) {
+      const car = this.cars[i]!;
+      if (car === this.driving.drivingCar) continue;
+      const d = Math.hypot(car.currPos.x - this.player.currPos.x, car.currPos.z - this.player.currPos.z);
+      if (d > farD) {
+        farD = d;
+        farIdx = i;
+      }
+    }
+    if (farIdx < 0) return;
+    const [car] = this.cars.splice(farIdx, 1);
+    const [visual] = this.carVisuals.splice(farIdx, 1);
+    if (car) this.physics.removeRigidBody(car.body);
+    if (visual) this.scene.remove(visual.root);
+  }
+
   private readonly fixedUpdate = (dt: number): void => {
+    this.simTime += dt;
+    this.pruneAbandonedCars(dt);
     if (!this.driving.isDriving) {
       this.player.update(dt, this.input, this.camRig.yaw);
+      this.maybeStealParked();
     }
     const steppedByDriving = this.driving.drivingCar;
     this.driving.update(dt, this.input, this.player, this.cars, this.prompt);
@@ -257,6 +329,34 @@ export class Game {
     for (const car of this.cars) {
       if (car !== steppedByDriving) car.update(dt, IDLE_CONTROLS);
     }
+
+    // Living streets (spec order: traffic then peds, before physics).
+    const viewYaw = this.driving.drivingCar
+      ? this.driving.drivingCar.headingYaw
+      : this.camRig.yaw + Math.PI;
+    const hour = this.dayNight?.hour ?? 12;
+    if (this.traffic && this.batches) {
+      this.traffic.update(
+        dt,
+        this.player.currPos.x,
+        this.player.currPos.z,
+        viewYaw,
+        hour,
+        this.simTime,
+        this.driving.drivingCar,
+        this.batches,
+      );
+    }
+    this.pedsSys?.update(
+      dt,
+      this.player.currPos.x,
+      this.player.currPos.z,
+      viewYaw,
+      hour,
+      this.simTime,
+      this.driving.drivingCar,
+    );
+    this.city?.updateTrafficLamps(lightStateFor(0, this.simTime), lightStateFor(1, this.simTime));
 
     this.physics.step();
 
@@ -334,6 +434,8 @@ export class Game {
       this.stats.chunk = this.city.chunks.currentChunk(this.player.currPos.x, this.player.currPos.z);
       this.stats.chunkQueue = this.city.chunks.queueLength;
     }
+    this.stats.traffic = this.traffic?.activeCount ?? 0;
+    this.stats.peds = this.pedsSys?.activeCount ?? 0;
     if (this.dayNight) this.stats.hour = this.dayNight.hour;
     this.overlay.update(this.stats, this.clock.frameMs);
 
@@ -347,6 +449,39 @@ export class Game {
   private feetOf(center: THREE.Vector3, out: THREE.Vector3): void {
     out.copy(center);
     out.y -= PlayerController.centerToFeet;
+  }
+
+  /**
+   * E near a parked car with no live car in range: promote the instance to
+   * a real vehicle so this same frame's pressed edge enters it (specs/03).
+   */
+  private maybeStealParked(): void {
+    if (!this.parkingSys || !this.batches || !this.input.pressed('interact')) return;
+    const px = this.player.currPos.x;
+    const pz = this.player.currPos.z;
+    const radius = config.vehicle.enterRadius;
+    for (const car of this.cars) {
+      if (Math.hypot(car.currPos.x - px, car.currPos.z - pz) <= radius + car.spec.body.width / 2) {
+        return; // a real car is closer; DrivingSystem handles it
+      }
+    }
+    const parked = this.parkingSys.nearestAvailable(px, pz, radius);
+    if (!parked) return;
+    this.parkingSys.promote(parked, this.physics, this.batches);
+    const { car, visual } = spawnCar(
+      this.scene,
+      this.physics,
+      parked.spec,
+      {
+        x: parked.slot.x,
+        y: config.world.plateY + parked.spec.body.height / 2 + 0.4,
+        z: parked.slot.z,
+      },
+      parked.slot.rotY,
+      parked.color,
+    );
+    this.cars.push(car);
+    this.carVisuals.push(visual);
   }
 
   private readonly onResize = (): void => {

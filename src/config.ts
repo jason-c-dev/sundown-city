@@ -109,6 +109,55 @@ export const config = {
     fogFar: 520,
   },
 
+  traffic: {
+    /** Active ambient car cap (specs/01 budget). */
+    cap: 30,
+    /** Instanced slots per archetype (traffic + parked share batches). */
+    batchCapacityPer: 80,
+    /** Follower dynamics (specs/03). */
+    accel: 3.0,
+    brake: 6.5,
+    followGap: 8,
+    honkAfterSeconds: 2,
+    goAroundAfterSeconds: 6,
+    goAroundOffset: 3.2,
+    offsetRatePerSec: 2.2,
+    /** Full-stop dwell at a yield line before proceeding on a claim. */
+    yieldPauseSeconds: 1.0,
+    claimDistance: 14,
+    /** Following lookahead across the next edge (red-light queues span edges). */
+    lookaheadDistance: 26,
+    /** Yaw slew rate for lane-following visuals (rad/s). */
+    yawSlewRadPerSec: 3.5,
+    spawnIntervalSeconds: 0.4,
+    spawnMin: 120,
+    spawnMax: 220,
+    despawnDistance: 300,
+    /** Player must actually overlap AND close at this speed to convert. */
+    impactClosingSpeed: 6,
+    dynamicSeconds: 8,
+  },
+
+  peds: {
+    /** Active pedestrian cap (specs/01 budget). */
+    cap: 40,
+    /** Per-district clothing palettes: [tops, bottoms] (specs/04). */
+    palettes: {
+      downtown: { tops: [0x3e4a57, 0x5c6b7a, 0x2b2f45, 0x6d5b47], bottoms: [0x2b2d42, 0x3a3a42, 0x4c4f56] },
+      oldtown: { tops: [0xc86b4a, 0xd9a066, 0x8f5db8, 0xb9c4a3], bottoms: [0x4c4f56, 0x6d5b47, 0x2b2d42] },
+      suburbs: { tops: [0xb9c4a3, 0xe5d3b3, 0x7d8fa3, 0xd8c0a8], bottoms: [0x6d5b47, 0x4c4f56, 0x8a6f5d] },
+      beach: { tops: [0xff8c69, 0x7fd6d0, 0xffd23e, 0xe8b4c8], bottoms: [0xf2e2c9, 0x7fd6d0, 0xff8c69] },
+      industrial: { tops: [0xff8c42, 0xd9a13b, 0x8a8f94], bottoms: [0x3a3a42, 0x4c4f56] },
+      port: { tops: [0xff8c42, 0xffd23e, 0x9aa0a6], bottoms: [0x3a3a42, 0x2b2d42] },
+    },
+    skinTones: [0xc98f68, 0x8d5a3b, 0xe8b48c, 0x6b4429, 0xd9a066],
+  },
+
+  parking: {
+    /** Fraction of baked curb slots holding a car (specs/03). */
+    occupancy: 0.12,
+  },
+
   audio: {
     /** Engine synth (specs/07): saw pair + noise through a lowpass. */
     baseFreqHz: 52,

@@ -11,6 +11,27 @@ export class Sfx {
 
   constructor(private readonly mixer: Mixer) {}
 
+  /** Short ambient honk (traffic blocked, specs/03). */
+  playHornBurst(pitchMul: number): void {
+    const ctx = this.mixer.ctx;
+    const sfx = this.mixer.sfx;
+    if (!ctx || !sfx) return;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    gain.connect(sfx);
+    const now = ctx.currentTime;
+    gain.gain.setTargetAtTime(config.audio.hornVolume * 0.7, now, 0.01);
+    gain.gain.setTargetAtTime(0, now + 0.35, 0.05);
+    for (const ratio of config.audio.hornChordRatios) {
+      const osc = ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.value = config.audio.hornBaseHz * ratio * pitchMul;
+      osc.connect(gain);
+      osc.start(now);
+      osc.stop(now + 0.8);
+    }
+  }
+
   setHorn(on: boolean, pitchMul: number): void {
     const ctx = this.mixer.ctx;
     const sfx = this.mixer.sfx;

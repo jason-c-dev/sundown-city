@@ -42,12 +42,12 @@ Work top to bottom. **Gate rule: do not begin the next milestone until every box
 **Verify:** `?bridges=open`, drive a lap of all three islands at sunset and at night; watch draw calls and chunk queue on F3.
 
 ## M4: Living streets
-- [ ] Traffic system per specs/03: caps, spawning off-screen, lane following, lights obeyed, car-following gaps
-- [ ] Block a lane: brake -> honk at 2 s -> go-around at 6 s
-- [ ] Hard impact converts traffic car to dynamic for 8 s; driver exits and flees
-- [ ] Ped pool per specs/04 with Wander/Idle/Flee/Dive/Hurt; crossings respect light phases
-- [ ] Parked cars in baked slots; stealing one promotes it to a real vehicle
-- [ ] Budgets still green with 30 traffic + 40 peds downtown
+- [x] Traffic system per specs/03: caps, spawning off-screen, lane following, lights obeyed, car-following gaps
+- [x] Block a lane: brake -> honk at 2 s -> go-around at 6 s
+- [x] Hard impact converts traffic car to dynamic for 8 s; driver exits and flees
+- [x] Ped pool per specs/04 with Wander/Idle/Flee/Dive/Hurt; crossings respect light phases
+- [x] Parked cars in baked slots; stealing one promotes it to a real vehicle
+- [x] Budgets still green with 30 traffic + 40 peds downtown
 
 **Verify:** sit at a downtown arterial for 2 minutes: lights cycle, traffic queues and turns, peds cross legally, nothing jams permanently.
 

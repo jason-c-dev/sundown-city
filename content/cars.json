@@ -2,9 +2,18 @@
   "sedan": {
     "mass": 1200,
     "engineForceCurve": [
-      [0, 7200],
-      [15, 6200],
-      [30, 0]
+      [
+        0,
+        7200
+      ],
+      [
+        15,
+        6200
+      ],
+      [
+        30,
+        0
+      ]
     ],
     "brakeForce": 32,
     "reverseForce": 4200,
@@ -25,9 +34,302 @@
       "cabinHeight": 0.5,
       "groundClearance": 0.35
     },
-    "wheel": { "radius": 0.34, "width": 0.24 },
+    "wheel": {
+      "radius": 0.34,
+      "width": 0.24
+    },
     "doorOffsetRight": 1.15,
-    "palette": ["#c23b2e", "#2e6f9e", "#d9a13b", "#4c4f56", "#7a3b8f"],
+    "palette": [
+      "#c23b2e",
+      "#2e6f9e",
+      "#d9a13b",
+      "#4c4f56",
+      "#7a3b8f"
+    ],
     "hornPitch": 1.0
+  },
+  "compact": {
+    "mass": 950,
+    "engineForceCurve": [
+      [
+        0,
+        5200
+      ],
+      [
+        13,
+        4400
+      ],
+      [
+        26,
+        0
+      ]
+    ],
+    "brakeForce": 32,
+    "reverseForce": 4200,
+    "maxSteerDeg": 32,
+    "steerAtTopSpeedDeg": 8,
+    "suspensionRestLength": 0.35,
+    "suspensionStiffness": 26,
+    "suspensionCompression": 2.4,
+    "suspensionRelaxation": 3.6,
+    "frictionSlip": 10.5,
+    "handbrakeRearFrictionMul": 0.25,
+    "topSpeed": 26,
+    "body": {
+      "length": 3.6,
+      "width": 1.7,
+      "height": 0.75,
+      "cabinLength": 1.9,
+      "cabinHeight": 0.5,
+      "groundClearance": 0.35
+    },
+    "wheel": {
+      "radius": 0.34,
+      "width": 0.24
+    },
+    "doorOffsetRight": 1.15,
+    "palette": [
+      "#d9a13b",
+      "#7fd6d0",
+      "#c86b4a",
+      "#9aa0a6",
+      "#e8b4c8"
+    ],
+    "hornPitch": 1.25
+  },
+  "sports": {
+    "mass": 1100,
+    "engineForceCurve": [
+      [
+        0,
+        9500
+      ],
+      [
+        20,
+        8200
+      ],
+      [
+        38,
+        0
+      ]
+    ],
+    "brakeForce": 32,
+    "reverseForce": 4200,
+    "maxSteerDeg": 34,
+    "steerAtTopSpeedDeg": 8,
+    "suspensionRestLength": 0.35,
+    "suspensionStiffness": 26,
+    "suspensionCompression": 2.4,
+    "suspensionRelaxation": 3.6,
+    "frictionSlip": 10.5,
+    "handbrakeRearFrictionMul": 0.22,
+    "topSpeed": 38,
+    "body": {
+      "length": 4.2,
+      "width": 1.85,
+      "height": 0.6,
+      "cabinLength": 1.7,
+      "cabinHeight": 0.42,
+      "groundClearance": 0.35
+    },
+    "wheel": {
+      "radius": 0.34,
+      "width": 0.24
+    },
+    "doorOffsetRight": 1.15,
+    "palette": [
+      "#c0392b",
+      "#ff8c42",
+      "#2e6f9e",
+      "#2a2a32"
+    ],
+    "hornPitch": 1.4
+  },
+  "pickup": {
+    "mass": 1600,
+    "engineForceCurve": [
+      [
+        0,
+        7800
+      ],
+      [
+        14,
+        6800
+      ],
+      [
+        28,
+        0
+      ]
+    ],
+    "brakeForce": 32,
+    "reverseForce": 4200,
+    "maxSteerDeg": 32,
+    "steerAtTopSpeedDeg": 8,
+    "suspensionRestLength": 0.35,
+    "suspensionStiffness": 26,
+    "suspensionCompression": 2.4,
+    "suspensionRelaxation": 3.6,
+    "frictionSlip": 10.5,
+    "handbrakeRearFrictionMul": 0.25,
+    "topSpeed": 28,
+    "body": {
+      "length": 4.8,
+      "width": 1.85,
+      "height": 0.9,
+      "cabinLength": 1.6,
+      "cabinHeight": 0.5,
+      "groundClearance": 0.45
+    },
+    "wheel": {
+      "radius": 0.4,
+      "width": 0.24
+    },
+    "doorOffsetRight": 1.15,
+    "palette": [
+      "#8a6f5d",
+      "#4c4f56",
+      "#c86b4a",
+      "#3e4a57"
+    ],
+    "hornPitch": 0.85
+  },
+  "van": {
+    "mass": 1700,
+    "engineForceCurve": [
+      [
+        0,
+        7000
+      ],
+      [
+        13,
+        6000
+      ],
+      [
+        27,
+        0
+      ]
+    ],
+    "brakeForce": 32,
+    "reverseForce": 4200,
+    "maxSteerDeg": 32,
+    "steerAtTopSpeedDeg": 8,
+    "suspensionRestLength": 0.35,
+    "suspensionStiffness": 26,
+    "suspensionCompression": 2.4,
+    "suspensionRelaxation": 3.6,
+    "frictionSlip": 10.5,
+    "handbrakeRearFrictionMul": 0.25,
+    "topSpeed": 27,
+    "body": {
+      "length": 4.9,
+      "width": 1.85,
+      "height": 1.1,
+      "cabinLength": 3.2,
+      "cabinHeight": 0.6,
+      "groundClearance": 0.35
+    },
+    "wheel": {
+      "radius": 0.34,
+      "width": 0.24
+    },
+    "doorOffsetRight": 1.15,
+    "palette": [
+      "#e5d3b3",
+      "#7d8fa3",
+      "#b9c4a3",
+      "#8a8f94"
+    ],
+    "hornPitch": 0.9
+  },
+  "taxi": {
+    "mass": 1200,
+    "engineForceCurve": [
+      [
+        0,
+        7200
+      ],
+      [
+        15,
+        6200
+      ],
+      [
+        30,
+        0
+      ]
+    ],
+    "brakeForce": 32,
+    "reverseForce": 4200,
+    "maxSteerDeg": 32,
+    "steerAtTopSpeedDeg": 8,
+    "suspensionRestLength": 0.35,
+    "suspensionStiffness": 26,
+    "suspensionCompression": 2.4,
+    "suspensionRelaxation": 3.6,
+    "frictionSlip": 10.5,
+    "handbrakeRearFrictionMul": 0.25,
+    "topSpeed": 30,
+    "body": {
+      "length": 4.4,
+      "width": 1.85,
+      "height": 0.75,
+      "cabinLength": 2.1,
+      "cabinHeight": 0.5,
+      "groundClearance": 0.35
+    },
+    "wheel": {
+      "radius": 0.34,
+      "width": 0.24
+    },
+    "doorOffsetRight": 1.15,
+    "palette": [
+      "#ffd23e"
+    ],
+    "hornPitch": 1.1
+  },
+  "bus": {
+    "mass": 4200,
+    "engineForceCurve": [
+      [
+        0,
+        12000
+      ],
+      [
+        10,
+        10000
+      ],
+      [
+        22,
+        0
+      ]
+    ],
+    "brakeForce": 45,
+    "reverseForce": 4200,
+    "maxSteerDeg": 26,
+    "steerAtTopSpeedDeg": 8,
+    "suspensionRestLength": 0.35,
+    "suspensionStiffness": 26,
+    "suspensionCompression": 2.4,
+    "suspensionRelaxation": 3.6,
+    "frictionSlip": 10.5,
+    "handbrakeRearFrictionMul": 0.25,
+    "topSpeed": 22,
+    "body": {
+      "length": 9.5,
+      "width": 2.3,
+      "height": 1.5,
+      "cabinLength": 7.5,
+      "cabinHeight": 0.9,
+      "groundClearance": 0.35
+    },
+    "wheel": {
+      "radius": 0.42,
+      "width": 0.3
+    },
+    "doorOffsetRight": 1.35,
+    "palette": [
+      "#ff8c42",
+      "#2e6f9e"
+    ],
+    "hornPitch": 0.6
   }
 }

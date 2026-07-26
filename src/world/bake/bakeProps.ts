@@ -66,10 +66,9 @@ function glowGeometry(kind: PropKind): THREE.BufferGeometry | null {
     case 'streetlight':
       return writerFor((w, c) => w.box(0, 4.82, 1.1, 0.3, 0.14, 0.5, c(0xffd9a0), FULL));
     case 'traffic_light':
+      // One lamp panel per head; the whole panel tints with the phase color.
       return writerFor((w, c) => {
-        w.box(0, 4.62, 1.22, 0.16, 0.16, 0.06, c(0xc0392b), FULL);
-        w.box(0, 4.35, 1.22, 0.16, 0.16, 0.06, c(0xd9a13b), FULL);
-        w.box(0, 4.08, 1.22, 0.16, 0.16, 0.06, c(0x27ae60), FULL);
+        w.box(0, 4.35, 1.22, 0.2, 0.7, 0.07, c(0xffffff), FULL);
       });
     default:
       return null;
@@ -80,15 +79,19 @@ export interface PropBatches {
   meshes: THREE.InstancedMesh[];
   /** Streetlight glow material — day/night drives emissiveIntensity. */
   glowMaterial: THREE.MeshLambertMaterial;
+  /** Traffic-light lamp materials by phase group (0 = NS, 1 = EW). */
+  lampMaterials: [THREE.MeshLambertMaterial, THREE.MeshLambertMaterial];
 }
 
 export function bakePropBatches(scene: THREE.Scene, props: readonly PropInstance[]): PropBatches {
-  const byKind = new Map<PropKind, PropInstance[]>();
+  const byKind = new Map<string, PropInstance[]>();
   for (const p of props) {
-    let list = byKind.get(p.kind);
+    // Traffic lights split by phase group so their lamps can cycle.
+    const key = p.kind === 'traffic_light' ? `traffic_light:${p.group ?? 0}` : p.kind;
+    let list = byKind.get(key);
     if (!list) {
       list = [];
-      byKind.set(p.kind, list);
+      byKind.set(key, list);
     }
     list.push(p);
   }
@@ -99,6 +102,10 @@ export function bakePropBatches(scene: THREE.Scene, props: readonly PropInstance
     emissive: 0xffffff,
     emissiveIntensity: 0,
   });
+  const lampMaterials: [THREE.MeshLambertMaterial, THREE.MeshLambertMaterial] = [
+    new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x27ae60, emissiveIntensity: 0.9 }),
+    new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xc0392b, emissiveIntensity: 0.9 }),
+  ];
 
   const meshes: THREE.InstancedMesh[] = [];
   const m = new THREE.Matrix4();
@@ -108,10 +115,12 @@ export function bakePropBatches(scene: THREE.Scene, props: readonly PropInstance
   const pos = new THREE.Vector3();
   const plateY = config.world.plateY;
 
-  for (const [kind, list] of byKind) {
+  for (const [key, list] of byKind) {
+    const kind = (key.startsWith('traffic_light') ? 'traffic_light' : key) as PropKind;
+    const lampGroup = key === 'traffic_light:0' ? 0 : key === 'traffic_light:1' ? 1 : null;
     const geos: [THREE.BufferGeometry | null, THREE.MeshLambertMaterial][] = [
       [bodyGeometry(kind), bodyMat],
-      [glowGeometry(kind), glowMaterial],
+      [glowGeometry(kind), lampGroup !== null ? lampMaterials[lampGroup]! : glowMaterial],
     ];
     for (const [geo, mat] of geos) {
       if (!geo) continue;
@@ -129,5 +138,17 @@ export function bakePropBatches(scene: THREE.Scene, props: readonly PropInstance
       meshes.push(mesh);
     }
   }
-  return { meshes, glowMaterial };
+  return { meshes, glowMaterial, lampMaterials };
+}
+
+const LAMP_COLORS = { green: 0x27ae60, amber: 0xd9a13b, red: 0xc0392b } as const;
+
+/** Tint the two lamp groups by their current phase state. */
+export function updateTrafficLamps(
+  batches: PropBatches,
+  stateNS: 'green' | 'amber' | 'red',
+  stateEW: 'green' | 'amber' | 'red',
+): void {
+  batches.lampMaterials[0].emissive.set(LAMP_COLORS[stateNS]);
+  batches.lampMaterials[1].emissive.set(LAMP_COLORS[stateEW]);
 }

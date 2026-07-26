@@ -1,0 +1,20 @@
+{
+  "districts": {
+    "downtown": { "traffic": 1.0, "peds": 1.0 },
+    "oldtown": { "traffic": 0.8, "peds": 0.9 },
+    "suburbs": { "traffic": 0.5, "peds": 0.5 },
+    "beach": { "traffic": 0.6, "peds": 0.9 },
+    "industrial": { "traffic": 0.4, "peds": 0.3 },
+    "port": { "traffic": 0.3, "peds": 0.25 }
+  },
+  "nightMultiplier": { "traffic": 0.5, "peds": 0.35 },
+  "beachNightPedsMultiplier": 0.1,
+  "archetypeWeights": {
+    "downtown": { "sedan": 3, "taxi": 2, "compact": 2, "sports": 1, "van": 1, "bus": 1 },
+    "oldtown": { "sedan": 2, "compact": 3, "taxi": 1, "pickup": 1, "van": 1 },
+    "suburbs": { "sedan": 2, "compact": 2, "pickup": 2, "van": 1 },
+    "beach": { "compact": 2, "sports": 2, "sedan": 1, "taxi": 1 },
+    "industrial": { "pickup": 3, "van": 3, "sedan": 1 },
+    "port": { "pickup": 3, "van": 2, "bus": 1 }
+  }
+}

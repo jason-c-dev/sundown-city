@@ -17,10 +17,16 @@ export interface LaneEdge {
   laneOffset: number;
   /**
    * Traffic-light phase group governing this edge's approach into `to`:
-   * 0 = north-south travel, 1 = east-west, -1 = unsignalled.
+   * 0 = north-south travel, 1 = east-west, -1 = unsignalled,
+   * PHASE_YIELD = stop-then-claim (diagonal approaches).
    */
   phaseAtEnd: number;
   length: number;
+  /**
+   * Stop-line setback from the end node: half the widest crossing arm plus
+   * margin, so queue heads never stand inside the intersection box.
+   */
+  stopSetback: number;
 }
 
 export type LightState = 'green' | 'amber' | 'red';
@@ -46,6 +52,19 @@ export class LaneGraph {
     this.roadEdges = network.edges;
     for (let i = 0; i < network.nodes.length; i++) this.outgoing.push([]);
 
+    // Widest arm per node per axis, for stop-line setbacks.
+    this.armHalfV = new Map();
+    this.armHalfH = new Map();
+    for (const edge of network.edges) {
+      const a = network.nodes[edge.a]!;
+      const b = network.nodes[edge.b]!;
+      const vertical = Math.abs(b.z - a.z) >= Math.abs(b.x - a.x);
+      for (const n of [edge.a, edge.b]) {
+        const map = vertical ? this.armHalfV : this.armHalfH;
+        map.set(n, Math.max(map.get(n) ?? 0, edge.width / 2));
+      }
+    }
+
     const r = config.roads;
     for (const edge of network.edges) {
       const offsets =
@@ -61,6 +80,9 @@ export class LaneGraph {
       }
     }
   }
+
+  private readonly armHalfV: Map<number, number>;
+  private readonly armHalfH: Map<number, number>;
 
   private addLane(
     from: number,
@@ -82,8 +104,22 @@ export class LaneGraph {
       phase =
         roadEdge.kind === 'diagonal' ? PHASE_YIELD : Math.abs(dz) >= Math.abs(dx) ? NS : EW;
     }
+    // Stop line before the crossing arm's roadway, never inside the box.
+    const vertical = Math.abs(dz) >= Math.abs(dx);
+    const crossHalf = (vertical ? this.armHalfH : this.armHalfV).get(to) ?? 0;
+    const stopSetback = crossHalf + 1.5;
     const id = this.edges.length;
-    this.edges.push({ id, from, to, roadEdge: roadEdge.id, speedLimit, laneOffset, phaseAtEnd: phase, length });
+    this.edges.push({
+      id,
+      from,
+      to,
+      roadEdge: roadEdge.id,
+      speedLimit,
+      laneOffset,
+      phaseAtEnd: phase,
+      length,
+      stopSetback,
+    });
     this.outgoing[from]!.push(id);
   }
 
@@ -127,6 +163,11 @@ export class LaneGraph {
       }
     }
     return result;
+  }
+
+  /** Public check for spawners: is this lane usable right now? */
+  isLaneOpen(edge: LaneEdge): boolean {
+    return !this.laneCrossesClosedBridge(edge);
   }
 
   /** Lane elevation: bridge decks arc above the plate (specs/02). */

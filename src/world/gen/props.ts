@@ -22,6 +22,8 @@ export interface PropInstance {
   x: number;
   z: number;
   rotY: number;
+  /** Traffic lights: 0 = governs NS approaches, 1 = EW (lamp color cycling). */
+  group?: number;
 }
 
 export interface ParkedSlot {
@@ -137,7 +139,8 @@ export function buildProps(
     }
   }
 
-  // Traffic lights: one on each corner of a lit intersection.
+  // Traffic lights: one per corner of a lit intersection. Opposite corner
+  // pairs govern one axis each, so their lamps can cycle with the phases.
   for (const node of network.nodes) {
     if (!node.lit) continue;
     const off = r.arterialWidth / 2 + 1.2;
@@ -152,6 +155,7 @@ export function buildProps(
         x: node.x + sx * off,
         z: node.z + sz * off,
         rotY: Math.atan2(-sx, -sz),
+        group: sx * sz > 0 ? 0 : 1,
       });
     }
   }

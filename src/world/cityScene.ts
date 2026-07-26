@@ -5,7 +5,7 @@ import { GROUP_ALL, GROUP_STATIC, interactionGroups } from '../core/physicsGroup
 import { buildRoadTexture, buildWindowAtlas } from './bake/atlas';
 import { bakeBridges, bakeIslands } from './bake/bakeTerrain';
 import { bakeLandmarks } from './bake/bakeLandmarks';
-import { bakePropBatches, type PropBatches } from './bake/bakeProps';
+import { bakePropBatches, updateTrafficLamps, type PropBatches } from './bake/bakeProps';
 import { buildWater } from './water';
 import { ChunkManager } from './chunks';
 import { generateWorld, type WorldData } from './worldData';
@@ -93,6 +93,11 @@ export class CityScene {
   setNightGlow(intensity: number): void {
     this.chunks.setWindowGlow(intensity);
     this.props.glowMaterial.emissiveIntensity = intensity;
+  }
+
+  /** Cycle the traffic-light lamp colors with the shared phase clock. */
+  updateTrafficLamps(ns: 'green' | 'amber' | 'red', ew: 'green' | 'amber' | 'red'): void {
+    updateTrafficLamps(this.props, ns, ew);
   }
 }
 
