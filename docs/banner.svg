@@ -1,0 +1,117 @@
+<svg viewBox="0 0 1280 340" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Sundown City banner: a low-poly sunset skyline over water">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a1449"/>
+      <stop offset="0.45" stop-color="#7a2d5e"/>
+      <stop offset="0.75" stop-color="#d1495b"/>
+      <stop offset="1" stop-color="#ff8c42"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a1a4f"/>
+      <stop offset="1" stop-color="#120826"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffb45e" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffb45e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="reflect" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffa14f" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffa14f" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- sky -->
+  <rect x="0" y="0" width="1280" height="252" fill="url(#sky)"/>
+
+  <!-- sun -->
+  <circle cx="640" cy="252" r="170" fill="url(#glow)"/>
+  <circle cx="640" cy="252" r="95" fill="#ffcf6b"/>
+  <rect x="540" y="200" width="200" height="5" fill="#7a2d5e" opacity="0.55"/>
+  <rect x="540" y="216" width="200" height="7" fill="#7a2d5e" opacity="0.6"/>
+  <rect x="540" y="234" width="200" height="9" fill="#7a2d5e" opacity="0.65"/>
+
+  <!-- far skyline -->
+  <g fill="#241340">
+    <rect x="0" y="162" width="72" height="90"/>
+    <rect x="82" y="192" width="60" height="60"/>
+    <rect x="152" y="142" width="68" height="110"/>
+    <rect x="232" y="177" width="58" height="75"/>
+    <rect x="470" y="187" width="60" height="65"/>
+    <rect x="542" y="157" width="66" height="95"/>
+    <rect x="620" y="182" width="62" height="70"/>
+    <rect x="694" y="147" width="70" height="105"/>
+    <rect x="792" y="192" width="56" height="60"/>
+    <rect x="862" y="167" width="64" height="85"/>
+    <rect x="938" y="197" width="56" height="55"/>
+    <rect x="1006" y="152" width="66" height="100"/>
+    <rect x="1086" y="182" width="58" height="70"/>
+    <rect x="1156" y="164" width="70" height="88"/>
+  </g>
+
+  <!-- bridge (left channel) -->
+  <g stroke="#120a26" fill="none">
+    <path d="M292 250 Q 405 236 528 250" stroke-width="7"/>
+    <path d="M348 250 L348 196 M470 250 L470 196" stroke-width="8"/>
+    <path d="M292 248 Q 348 200 409 244 M348 200 Q 470 158 470 200 M470 200 Q 500 226 528 248" stroke-width="2.5" opacity="0.9"/>
+  </g>
+
+  <!-- port crane (right channel) -->
+  <g stroke="#120a26" fill="none">
+    <path d="M806 252 L806 162 M792 252 L792 176 L806 162" stroke-width="7"/>
+    <path d="M748 172 L876 172" stroke-width="6"/>
+    <path d="M806 162 L748 172 M806 162 L876 172 M852 172 L852 212" stroke-width="3"/>
+    <rect x="844" y="212" width="16" height="14" fill="#120a26" stroke="none"/>
+  </g>
+
+  <!-- near skyline -->
+  <g fill="#120a26">
+    <rect x="36" y="122" width="56" height="130"/>
+    <rect x="104" y="157" width="50" height="95"/>
+    <rect x="166" y="102" width="62" height="150"/>
+    <rect x="240" y="142" width="48" height="110"/>
+    <rect x="520" y="127" width="52" height="125"/>
+    <rect x="584" y="92" width="58" height="160"/>
+    <rect x="654" y="132" width="50" height="120"/>
+    <rect x="884" y="112" width="56" height="140"/>
+    <rect x="952" y="152" width="48" height="100"/>
+    <rect x="1054" y="102" width="58" height="150"/>
+    <rect x="1124" y="137" width="50" height="115"/>
+    <path d="M195 102 L195 82 M613 92 L613 68 M1083 102 L1083 80" stroke="#120a26" stroke-width="4"/>
+  </g>
+
+  <!-- lit windows -->
+  <g fill="#ffb45e" opacity="0.9">
+    <rect x="178" y="118" width="6" height="8"/><rect x="196" y="132" width="6" height="8"/>
+    <rect x="210" y="152" width="6" height="8"/><rect x="182" y="176" width="6" height="8"/>
+    <rect x="596" y="108" width="6" height="8"/><rect x="614" y="126" width="6" height="8"/>
+    <rect x="600" y="150" width="6" height="8"/><rect x="622" y="170" width="6" height="8"/>
+    <rect x="1066" y="118" width="6" height="8"/><rect x="1088" y="138" width="6" height="8"/>
+    <rect x="1070" y="162" width="6" height="8"/><rect x="896" y="130" width="6" height="8"/>
+    <rect x="916" y="154" width="6" height="8"/><rect x="60" y="140" width="6" height="8"/>
+  </g>
+
+  <!-- palms -->
+  <g fill="#0d0719">
+    <path d="M16 252 C 20 220 14 200 22 184 L 30 186 C 24 202 30 222 28 252 Z"/>
+    <path d="M26 186 C 6 176 -4 178 -12 186 C 4 170 20 172 30 180 C 40 168 56 166 68 174 C 54 172 40 178 32 186 C 44 184 58 190 64 200 C 52 190 38 190 28 192 C 30 202 26 212 18 218 C 24 208 24 196 22 190 Z"/>
+    <path d="M1254 252 C 1250 218 1256 198 1248 182 L 1240 184 C 1246 200 1240 222 1242 252 Z"/>
+    <path d="M1244 184 C 1264 174 1276 176 1284 184 C 1268 168 1252 170 1240 178 C 1230 166 1214 164 1202 172 C 1216 170 1230 176 1238 184 C 1226 182 1212 188 1206 198 C 1218 188 1232 188 1242 190 C 1240 200 1244 210 1252 216 C 1246 206 1246 194 1248 188 Z"/>
+  </g>
+
+  <!-- water -->
+  <rect x="0" y="252" width="1280" height="88" fill="url(#water)"/>
+  <rect x="596" y="252" width="88" height="88" fill="url(#reflect)"/>
+  <g stroke="#ff9e5a" opacity="0.5" stroke-width="3">
+    <path d="M612 266 L668 266 M600 282 L680 282 M618 298 L662 298 M606 314 L674 314"/>
+  </g>
+  <g stroke="#5b2a66" opacity="0.6" stroke-width="2">
+    <path d="M90 272 L190 272 M330 292 L430 292 M900 276 L1010 276 M1110 300 L1210 300"/>
+  </g>
+
+  <!-- title -->
+  <g font-family="'Arial Black','Segoe UI',Arial,sans-serif" font-weight="900" text-anchor="middle">
+    <text x="641" y="135" font-size="64" letter-spacing="14" fill="#1a0b2e" opacity="0.45">SUNDOWN CITY</text>
+    <text x="640" y="132" font-size="64" letter-spacing="14" fill="#fff3e0">SUNDOWN CITY</text>
+    <text x="640" y="168" font-size="15" letter-spacing="7" fill="#ffd9a8">AN OPEN-WORLD DRIVING SANDBOX FOR THE BROWSER</text>
+  </g>
+</svg>

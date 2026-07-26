@@ -1,0 +1,20 @@
+# dependencies / build
+node_modules/
+dist/
+
+# test + verification artifacts (smoke output; README screenshots live in docs/screenshots)
+screenshots/
+playwright-report/
+test-results/
+
+# local env + editor
+.env
+.env.*
+*.local
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# claude code local settings (project settings.json, if added, can be committed)
+.claude/settings.local.json

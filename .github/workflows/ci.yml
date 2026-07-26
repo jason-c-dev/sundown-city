@@ -1,0 +1,63 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pre-M0 the repo is spec-only; pass green until package.json exists.
+      - name: Detect project
+        id: detect
+        run: |
+          if [ -f package.json ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Spec phase: no package.json yet, skipping checks."
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.detect.outputs.exists == 'true'
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        if: steps.detect.outputs.exists == 'true'
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm typecheck
+
+      - name: Unit tests
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm test
+
+      - name: Install Playwright chromium
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Smoke test
+        if: steps.detect.outputs.exists == 'true'
+        run: pnpm e2e:smoke
+
+      - name: Upload smoke screenshots
+        if: steps.detect.outputs.exists == 'true' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-screenshots
+          path: screenshots/
+          if-no-files-found: ignore
