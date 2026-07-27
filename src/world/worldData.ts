@@ -1,3 +1,4 @@
+import { config } from '../config';
 import { hashString, Rng } from '../core/rng';
 import { buildBuildings, type Building } from './gen/buildings';
 import { loadDistricts, type DistrictCatalog } from './gen/districts';
@@ -6,9 +7,10 @@ import {
   bridgeBarriers,
   buildLandmarks,
   landmarkCarves,
+  spawnClearances,
   type Landmark,
 } from './gen/landmarks';
-import { buildLots, type Lot } from './gen/lots';
+import { buildLots, insideAnyRect, type Lot } from './gen/lots';
 import { buildProps, type ParkedSlot, type PropInstance } from './gen/props';
 import { buildRoadNetwork, type RoadNetwork } from './gen/roads';
 import { LaneGraph } from './laneGraph';
@@ -46,12 +48,21 @@ export function generateWorld(seed: number): WorldData {
   const network = buildRoadNetwork(rng, { reserves: landmarkCarves(landmarks) });
   const lanes = new LaneGraph(network);
   const sidewalks = new SidewalkGraph(network);
-  const lots = buildLots(network, districts, rng, landmarkCarves(landmarks));
+  // Spawn/marker clearances join the landmark carves: nothing that bakes a
+  // static collider may generate inside them (v1.0.2 — a building could sit
+  // on the fixed player spawn on roughly a third of seeds, 1977 included).
+  const clearances = spawnClearances(landmarks);
+  const lots = buildLots(network, districts, rng, [...landmarkCarves(landmarks), ...clearances]);
   const buildings = buildBuildings(lots, districts, rng);
-  const { props, parkedSlots } = buildProps(
+  const raw = buildProps(
     network,
     rng,
     lots.filter((l) => l.fill === 'park'),
+  );
+  const cw = config.world;
+  const props = raw.props.filter((p) => !insideAnyRect(clearances, p.x, p.z, cw.clearPropPad));
+  const parkedSlots = raw.parkedSlots.filter(
+    (s) => !insideAnyRect(clearances, s.x, s.z, cw.clearParkedPad),
   );
   const barriers = bridgeBarriers();
 

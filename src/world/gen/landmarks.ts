@@ -1,7 +1,8 @@
 
+import { config } from '../../config';
 import { getIslands, islandSd, type Island, type IslandId } from './islands';
 import { innerMargin, type RoadNetwork } from './roads';
-import type { CarveRect } from './lots';
+import { rectsOverlap, type CarveRect } from './lots';
 
 /**
  * Rule-placed landmarks (specs/02). Nominal anchors derive from island
@@ -38,6 +39,44 @@ const ROAD_MARGIN = 3;
 const COAST_MARGIN = 6;
 /** Kinds allowed to hang over the shore (docks, the lighthouse point). */
 const COAST_EXEMPT: ReadonlySet<LandmarkKind> = new Set(['ferry_dock', 'lighthouse', 'crane']);
+/** Marker apron center offset past the footprint (campaign resolveTarget). */
+const MARKER_APRON = 4;
+/** Player spawn offset past the garage footprint (spawnPoint below). */
+const SPAWN_APRON = 9;
+
+/** Footprint half-depth along world Z, honoring quarter-turn rotations. */
+function halfDepthZ(rotY: number, w: number, d: number): number {
+  return Math.abs(Math.sin(rotY)) > 0.5 ? w / 2 : d / 2;
+}
+
+/** The giver/objective marker apron on a landmark's +Z face (see campaign). */
+function markerApronRect(x: number, z: number, rotY: number, w: number, d: number): CarveRect {
+  const half = config.world.markerClearHalf;
+  return { x, z: z + halfDepthZ(rotY, w, d) + MARKER_APRON, w: half * 2, d: half * 2 };
+}
+
+function spawnRect(garage: Landmark): CarveRect {
+  const half = config.world.spawnClearHalf;
+  return {
+    x: garage.x,
+    z: garage.z + halfDepthZ(garage.rotY, garage.w, garage.d) + SPAWN_APRON,
+    w: half * 2,
+    d: half * 2,
+  };
+}
+
+/**
+ * Rects that must stay free of anything that bakes a static collider —
+ * the player spawn volume and every landmark's marker apron. Lots, props,
+ * and parked slots all yield to these (the v1.0.2 reserve).
+ */
+export function spawnClearances(landmarks: readonly Landmark[]): CarveRect[] {
+  const out: CarveRect[] = [];
+  const garage = find(landmarks, 'garage', 'centro');
+  if (garage) out.push(spawnRect(garage));
+  for (const lm of landmarks) out.push(markerApronRect(lm.x, lm.z, lm.rotY, lm.w, lm.d));
+  return out;
+}
 
 /** Segment vs axis-aligned rect (slab method); segment carries road width. */
 function segmentHitsRect(
@@ -83,9 +122,11 @@ function placementClear(
   kind: LandmarkKind,
   x: number,
   z: number,
+  rotY: number,
   hw: number,
   hd: number,
   placed: readonly Landmark[],
+  reserved: readonly CarveRect[],
 ): boolean {
   // Clear of every road corridor (bridges included).
   for (const edge of network.edges) {
@@ -112,6 +153,15 @@ function placementClear(
       return false;
     }
   }
+  // Clear of reserved volumes (player spawn, earlier marker aprons) — and
+  // this landmark's own apron must not end up inside an earlier footprint.
+  for (const r of reserved) {
+    if (rectsOverlap(x, z, hw * 2, hd * 2, r)) return false;
+  }
+  const apron = markerApronRect(x, z, rotY, hw * 2, hd * 2);
+  for (const other of placed) {
+    if (rectsOverlap(other.x, other.z, other.w, other.d, apron)) return false;
+  }
   return true;
 }
 
@@ -136,6 +186,7 @@ export function buildLandmarks(network: RoadNetwork): Landmark[] {
   const mN = innerMargin(norte);
   const mP = innerMargin(puerto);
   const out: Landmark[] = [];
+  const reserved: CarveRect[] = [];
 
   const place = (
     kind: LandmarkKind,
@@ -150,9 +201,12 @@ export function buildLandmarks(network: RoadNetwork): Landmark[] {
     for (const [ox, oz] of spiral()) {
       const x = nx + ox;
       const z = nz + oz;
-      if (placementClear(network, island, kind, x, z, w / 2, d / 2, out)) {
+      if (placementClear(network, island, kind, x, z, rotY, w / 2, d / 2, out, reserved)) {
         const lm: Landmark = { id: `${islandId}:${kind}:${out.length}`, kind, island: islandId, x, z, rotY, w, d };
         out.push(lm);
+        reserved.push(markerApronRect(x, z, rotY, w, d));
+        // The player spawns on the garage apron; nothing may place over it.
+        if (kind === 'garage' && islandId === 'centro') reserved.push(spawnRect(lm));
         return lm;
       }
     }
@@ -219,9 +273,8 @@ export function hospitalPoints(landmarks: readonly Landmark[]): { x: number; z: 
 export function spawnPoint(landmarks: readonly Landmark[]): { x: number; z: number; yawRad: number } {
   const garage = find(landmarks, 'garage', 'centro');
   if (garage) {
-    // The garage is rotated; its footprint depth along Z follows rotY.
-    const halfDepthZ = Math.abs(Math.sin(garage.rotY)) > 0.5 ? garage.w / 2 : garage.d / 2;
-    return { x: garage.x, z: garage.z + halfDepthZ + 9, yawRad: Math.PI };
+    const rect = spawnRect(garage);
+    return { x: rect.x, z: rect.z, yawRad: Math.PI };
   }
   const centro = getIslands().find((i) => i.id === 'centro')!;
   return { x: centro.cx + 100, z: centro.cz + 70, yawRad: Math.PI };

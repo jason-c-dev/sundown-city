@@ -37,6 +37,7 @@ import { loadSpawnTables } from './world/gen/spawnTables';
 import { lightStateFor } from './world/laneGraph';
 import { bridgesForcedOpen, CityScene } from './world/cityScene';
 import { spawnPoint } from './world/gen/landmarks';
+import { resolveSpawnPosition } from './world/spawnResolve';
 import { DayNight, resolveStartHour } from './world/sky';
 import { buildTestSlab } from './world/testSlab';
 
@@ -97,6 +98,8 @@ export class Game {
   private rafId = 0;
   private lastFrameTime = 0;
   private readyFired = false;
+  /** One-shot: verify/fix spawn clearance right after the next physics step. */
+  private spawnResolvePending = false;
 
   /** Field initializers run before the constructor body — seed on demand. */
   private rngFor(label: string): Rng {
@@ -417,6 +420,11 @@ export class Game {
 
     if (this.city) {
       this.city.chunks.trackInitialLoad(spawn.x, spawn.z, () => {
+        // The generator reserves the spawn volume; if a seed still baked a
+        // collider into it, slide to the nearest free spot. Deferred to just
+        // after the next physics step: shape queries only see colliders that
+        // have been through a broad-phase update.
+        this.spawnResolvePending = true;
         this.readyFired = true;
         window.__WORLD_READY = true;
         this.screenFx.hideBoot();
@@ -552,6 +560,12 @@ export class Game {
     this.heatDirector?.update(dt, this.input, !this.driving.isDriving);
 
     this.physics.step();
+
+    if (this.spawnResolvePending) {
+      this.spawnResolvePending = false;
+      const fixed = resolveSpawnPosition(this.physics, this.player.currPos, this.player.body);
+      if (fixed) this.player.teleport(fixed.x, fixed.y, fixed.z);
+    }
 
     const car = this.driving.drivingCar;
     if (car) {

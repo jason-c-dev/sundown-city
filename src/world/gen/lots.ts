@@ -33,10 +33,15 @@ export interface CarveRect {
 
 const MIN_LOT = 14;
 
-function rectsOverlap(ax: number, az: number, aw: number, ad: number, b: CarveRect): boolean {
+export function rectsOverlap(ax: number, az: number, aw: number, ad: number, b: CarveRect): boolean {
   return (
     Math.abs(ax - b.x) < (aw + b.w) / 2 && Math.abs(az - b.z) < (ad + b.d) / 2
   );
+}
+
+/** True when (x, z), padded, falls inside any of the rects. */
+export function insideAnyRect(rects: readonly CarveRect[], x: number, z: number, pad: number): boolean {
+  return rects.some((r) => rectsOverlap(x, z, pad * 2, pad * 2, r));
 }
 
 /** Distance from a point to Centro's diagonal avenue centerline. */

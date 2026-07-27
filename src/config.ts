@@ -13,6 +13,23 @@ export const config = {
     plateY: 1.5,
     shoreWidth: 12,
     seaFloorY: -3,
+    /**
+     * Clearance half-extents (m) worldgen reserves around the player spawn
+     * and every landmark's marker apron: no lot, prop, or parked-car slot may
+     * bake a static collider inside (v1.0.2 root cause — a building could sit
+     * 4 m past the garage carve, right on the fixed spawn).
+     */
+    spawnClearHalf: 8,
+    markerClearHalf: 4,
+    /** Extra pad keeping parked-car body extents out of clearance rects. */
+    clearParkedPad: 2.6,
+    /** Extra pad for prop bases (visual-only today, colliders someday). */
+    clearPropPad: 0.8,
+    /**
+     * Load-time spawn resolve (fallback behind the generator reserve):
+     * outward ring search then straight-up lift, all in meters.
+     */
+    spawnResolve: { ringStep: 1.5, ringMax: 30, ringPoints: 12, liftStep: 1, liftMax: 45 },
     /** Islands: center, half extents, corner radius (specs/02). North = -Z. */
     islands: {
       centro: { cx: 0, cz: 180, halfW: 350, halfD: 250, corner: 60 },

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { config } from '../src/config';
 
 /**
  * Smoke gate (CLAUDE.md): boots the game, waits for window.__WORLD_READY,
@@ -10,30 +11,49 @@ import { expect, test } from '@playwright/test';
  * held ~2 s with a position-delta assertion. v1 shipped unplayable for mouse
  * users because menus were keyboard-only and the gate only ever pressed
  * Enter. Menus must stay operable by both modalities; do not weaken either.
+ *
+ * PERMANENT (v1.0.2): BOTH the bare URL (default seed) and ?seed=4242 boot,
+ * and each asserts movement >0.8 m AND camera-to-player distance >2 m. The
+ * spawn point is fixed but the city is seeded: on ~a third of seeds —
+ * the default 1977 included — a building baked its collider over the spawn,
+ * embedding the player (movement 0.00 m, camera boom clamped to 0.67 m,
+ * inside the character). The 4242-only pin was exactly why the gate stayed
+ * green. Do not drop either URL or either assertion.
  */
-test('boots clean: world ready, renders, player moves, overlay works, zero console errors', async ({
-  page,
-}) => {
+
+function collectErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text());
   });
   page.on('pageerror', (err) => errors.push(String(err)));
+  return errors;
+}
 
-  await page.goto('/?seed=4242');
+/**
+ * Dismiss the title the way a player does (mouse click), then prove the
+ * spawn is playable: W-held movement and an unclamped camera boom.
+ */
+async function bootWalkAndProveSpawn(
+  page: Page,
+  url: string,
+  expectedSeed: number,
+  midWalkShot: string,
+): Promise<void> {
+  await page.goto(url);
   await page.waitForFunction(() => window.__WORLD_READY === true, undefined, { timeout: 30_000 });
 
   // The title screen holds the world frozen until New Game (specs/07).
-  // Dismiss it the way a player does: clicking the button.
   await expect(page.locator('text=Sundown City').first()).toBeVisible();
   await page.locator('text=New Game').first().click();
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__game?.menus.screen)).toBe('none');
 
-  // ?seed= must reach the RNG (determinism backbone for M3's identical-city gate).
-  expect(await page.evaluate(() => window.__game?.seed)).toBe(4242);
+  // ?seed= must reach the RNG (determinism backbone for M3's identical-city
+  // gate) — and the bare URL must land on the config default.
+  expect(await page.evaluate(() => window.__game?.seed)).toBe(expectedSeed);
 
-  // Let the player settle onto the slab, then hold W for ~2 s. A build
+  // Let the player settle onto the ground, then hold W for ~2 s. A build
   // where the player cannot move is a failed gate regardless of what
   // renders — this assertion is permanent.
   await page.waitForTimeout(800);
@@ -43,8 +63,8 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   });
   await page.keyboard.down('w');
   await page.waitForTimeout(700);
-  // Mid-walk: the gallery shot should show the walk cycle, not a statue.
-  await page.screenshot({ path: 'screenshots/smoke-walk.png' });
+  // Mid-walk: gallery shots should show the walk cycle, not a statue.
+  await page.screenshot({ path: midWalkShot });
   await page.waitForTimeout(1300);
   await page.keyboard.up('w');
   const after = await page.evaluate(() => {
@@ -53,6 +73,33 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   });
   const moved = Math.hypot(after.x - before.x, after.z - before.z);
   expect(moved).toBeGreaterThan(0.8);
+
+  // The camera boom must sit clear of the player. Embedded-spawn signature:
+  // the boom cast hits the same collider the player is wedged in and clamps
+  // inside the character model (~0.67 m). Permanent (v1.0.2).
+  const camDist = await page.evaluate(() => {
+    const g = window.__game!;
+    const c = g.camera.position;
+    const p = g.player.currPos;
+    return Math.hypot(c.x - p.x, c.y - p.y, c.z - p.z);
+  });
+  expect(camDist).toBeGreaterThan(2);
+}
+
+test('default seed (bare URL): spawn is clear — player moves, camera unclamped', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await bootWalkAndProveSpawn(page, '/', config.world.seedDefault, 'screenshots/smoke-default-spawn.png');
+  expect(errors).toEqual([]);
+});
+
+test('boots clean: world ready, renders, player moves, overlay works, zero console errors', async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+
+  await bootWalkAndProveSpawn(page, '/?seed=4242', 4242, 'screenshots/smoke-walk.png');
 
   // Esc/pause round-trip in both modalities: keyboard resume, then mouse
   // resume. Both menus must stay operable by mouse (see header). Park the
@@ -161,6 +208,5 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   expect(snapshot.bodies).toBeLessThanOrEqual(150);
   expect(snapshot.queue).toBe(0); // initial radius fully streamed
   expect(snapshot.genHash).not.toBe(0); // city generated and hashed
-
   expect(errors).toEqual([]);
 });
