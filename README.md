@@ -19,6 +19,10 @@
   <img src="https://img.shields.io/badge/built%20with-Claude%20Code-d97757" alt="Built with Claude Code" />
 </p>
 
+<p align="center">
+  <strong>▶ <a href="https://jason-c-dev.github.io/sundown-city/">Play it in your browser</a></strong> — no install, desktop + keyboard/mouse required.
+</p>
+
 ---
 
 ## What this is

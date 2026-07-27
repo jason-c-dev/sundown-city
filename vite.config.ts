@@ -1,6 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // GitHub Pages serves from /sundown-city/; local dev and preview stay at /.
+  base: process.env.DEPLOY_BASE ?? '/',
   server: { port: 5173, strictPort: true },
   build: {
     target: 'es2022',
