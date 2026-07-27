@@ -54,11 +54,14 @@ export class ScreenFx {
     ].join(';');
     parent.appendChild(this.vignette);
 
-    // Boot screen with chunk-streaming progress.
+    // Boot screen with chunk-streaming progress. Decorative only: while
+    // fading it sits above the menu (1700 > 1600) and must never swallow a
+    // click aimed at New Game.
     this.boot = document.createElement('div');
     this.boot.style.cssText = [
       'position:fixed',
       'inset:0',
+      'pointer-events:none',
       'display:flex',
       'flex-direction:column',
       'align-items:center',

@@ -44,7 +44,12 @@ async function bootWalkAndProveSpawn(
   await page.waitForFunction(() => window.__WORLD_READY === true, undefined, { timeout: 30_000 });
 
   // The title screen holds the world frozen until New Game (specs/07).
-  await expect(page.locator('text=Sundown City').first()).toBeVisible();
+  // "Sundown City" appears in BOTH the boot splash and the menu title; the
+  // splash fades out after world-ready, so asserting on it races the fade
+  // (passed locally inside the 650 ms window, failed on slower CI runners).
+  // Assert the menu by its unique row instead.
+  expect(await page.evaluate(() => window.__game?.menus.screen)).toBe('title');
+  await expect(page.locator('text=New Game').first()).toBeVisible();
   await page.locator('text=New Game').first().click();
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => window.__game?.menus.screen)).toBe('none');
