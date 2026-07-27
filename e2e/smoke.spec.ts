@@ -70,7 +70,17 @@ async function bootWalkAndProveSpawn(
   await page.waitForTimeout(700);
   // Mid-walk: gallery shots should show the walk cycle, not a statue.
   await page.screenshot({ path: midWalkShot });
-  await page.waitForTimeout(1300);
+  // Poll for displacement instead of racing a fixed window: slow software-
+  // rendered CI runners step the sim below wall-clock rate, so a fixed wait
+  // under-delivers distance and flakes the gate (v1.0.3).
+  await page.waitForFunction(
+    ({ x, z }) => {
+      const p = window.__game!.player.currPos;
+      return Math.hypot(p.x - x, p.z - z) > 0.8;
+    },
+    before,
+    { timeout: 10_000 },
+  );
   await page.keyboard.up('w');
   const after = await page.evaluate(() => {
     const p = window.__game!.player.currPos;
@@ -137,9 +147,14 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   expect(entered).toBe(true);
 
   await page.keyboard.down('w');
-  await page.waitForTimeout(1200);
-  const speed = await page.evaluate(() => window.__game!.driving.drivingCar?.speed ?? 0);
-  expect(speed).toBeGreaterThan(4);
+  // Poll for speed rather than fixed-wait (v1.0.3): slow CI runners
+  // under-accelerate inside a wall-clock window (3.84 m/s at 1.2 s on
+  // SwiftShader vs >4 locally). The gate is "the car CAN reach 4 m/s".
+  await page.waitForFunction(
+    () => (window.__game!.driving.drivingCar?.speed ?? 0) > 4,
+    undefined,
+    { timeout: 10_000 },
+  );
   await page.screenshot({ path: 'screenshots/smoke-driving.png' });
   await page.keyboard.up('w');
 
@@ -148,9 +163,15 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
   await page.screenshot({ path: 'screenshots/smoke-hoodcam.png' });
   await page.keyboard.press('c');
 
-  // Roll off the speed, then exit cleanly.
+  // Roll off the speed, then exit cleanly. Poll to near-stopped (v1.0.3):
+  // a fixed brake window can leave a slow runner's car still rolling, and
+  // a moving car can legitimately refuse the exit.
   await page.keyboard.down('s');
-  await page.waitForTimeout(900);
+  await page.waitForFunction(
+    () => Math.abs(window.__game!.driving.drivingCar?.speed ?? 0) < 0.5,
+    undefined,
+    { timeout: 10_000 },
+  );
   await page.keyboard.up('s');
   await page.keyboard.press('e');
   await page.waitForTimeout(300);
