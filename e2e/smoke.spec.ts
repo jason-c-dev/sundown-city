@@ -226,7 +226,11 @@ test('boots clean: world ready, renders, player moves, overlay works, zero conso
     queue: window.__game?.stats.chunkQueue ?? 0,
     genHash: window.__game?.city?.data.genHash ?? 0,
   }));
-  expect(snapshot.fps).toBeGreaterThan(8); // headless is software-rendered; budgets are the perf gate
+  // fps floor asserts only "the sim is alive and producing frames" — the 8
+  // that held on a Mac mini's SwiftShader was 6 on GitHub's 2-core runner.
+  // Per DECISIONS (M3): headless fps is not the perf signal; the budget
+  // table below is the enforced perf gate.
+  expect(snapshot.fps).toBeGreaterThan(2);
   expect(snapshot.drawCalls).toBeGreaterThan(0);
   // specs/01 budget table, enforced on every push.
   expect(snapshot.drawCalls).toBeLessThan(300);
